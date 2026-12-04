@@ -29,6 +29,7 @@
     "@prisma/client": "7.10.1",
     "@yetari/config": "workspace:*",
     "@yetari/i18n": "workspace:*",
+    "@yetari/money": "workspace:*",
     "@yetari/shared-types": "workspace:*",
     "ioredis": "5.11.1",
     "reflect-metadata": "0.2.2",
