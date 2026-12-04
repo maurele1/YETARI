@@ -2,7 +2,7 @@
   "name": "@yetari/i18n",
   "version": "0.0.0",
   "private": true,
-  "description": "Translations (fr default, en) for every product (§2, §12.8).",
+  "description": "Translations (fr default, en) for every product (\u00a72, \u00a712.8).",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -13,7 +13,9 @@
     "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "gen": "node scripts/gen-locales.mjs",
+    "check": "node scripts/check-i18n.mjs"
   },
   "devDependencies": {
     "vitest": "4.1.12"
