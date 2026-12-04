@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import * as C from '../../src/contracts/schemas';
 import { OrderStateService } from '../../src/orders/state/order-state.service';
 import { QuoteService } from '../../src/orders/quote.service';
 import { PrismaService } from '../../src/prisma/prisma.service';
@@ -37,6 +39,8 @@ describe('Catalogue, quotes and orders', () => {
   });
   const quote = (who: TestPerson, over: Record<string, unknown> = {}) => http().post('/v1/quotes').set(who.auth).send(quoteBody(over));
   const order = (who: TestPerson, quoteId: string, k = key()) => http().post('/v1/orders').set(who.auth).set('Idempotency-Key', k).send({ quoteId });
+  /** Responses match the OpenAPI contract the client is generated from (§16.51). */
+  const conforms = (schema: z.ZodType, body: unknown) => expect(schema.safeParse(body).error?.issues ?? []).toEqual([]);
   const move = (who: TestPerson, id: string, body: Record<string, unknown>) => http().post(`/v1/orders/${id}/transitions`).set(who.auth).send(body);
 
   beforeAll(async () => {
@@ -60,6 +64,8 @@ describe('Catalogue, quotes and orders', () => {
       const again = await http().get(`/v1/catalogue/stores?city=${t.cityId}`).expect(200);
       expect(again.body.items.map((s: { id: string }) => s.id)).not.toContain(pending.store.id);
       const detail = await http().get(`/v1/catalogue/stores/${seeded.store.id}`).expect(200);
+      conforms(C.StoreDetail, detail.body);
+      conforms(C.StoreList, list.body);
       expect(detail.body.products.find((x: { id: string }) => x.id === chicken().id).modifierGroups[0].name).toEqual({ fr: 'Taille', en: 'Size' });
       expect(detail.body.openNow).toBe(true);
     });
@@ -88,8 +94,10 @@ describe('Catalogue, quotes and orders', () => {
   describe('addresses (§12.1)', () => {
     it('saves a manually placed pin with contact, flags out-of-zone pins and low accuracy', async () => {
       const a = await http().post('/v1/me/addresses').set(customer.auth).send(dropoff({ label: 'Maison', accuracyMeters: 30 })).expect(201);
+      conforms(C.Address, a.body);
       expect(a.body).toMatchObject({ inZone: true, zoneId: t.zoneId, pinSource: 'MANUAL', contactPhone: '+999612345678' });
       const check = await http().post('/v1/addresses/check').set(customer.auth).send({ location: OUTSIDE_PIN, accuracyMeters: 500 }).expect(200);
+      conforms(C.AddressCheck, check.body);
       expect(check.body).toMatchObject({ inZone: false, lowAccuracy: true });
       expect((await http().post('/v1/me/addresses').set(customer.auth).send(dropoff({ contactPhone: '12' })).expect(400)).body.code).toBe('PHONE_INVALID');
       const other = await customerSession(app);
@@ -107,6 +115,7 @@ describe('Catalogue, quotes and orders', () => {
     it('prices from the Pricing center, itemised, with snapshots, routing and an expiry', async () => {
       const r = await quote(customer, { tipMinor: '200' }).expect(201);
       const q = r.body;
+      conforms(C.Quote, q);
       expect(q.subtotal).toEqual({ amountMinor: '7500', currency: 'XAF' });
       const kinds = q.lines.map((l: { kind: string }) => l.kind);
       expect(kinds).toEqual(expect.arrayContaining(['ITEMS', 'DELIVERY_FEE', 'TIP']));
@@ -170,6 +179,7 @@ describe('Catalogue, quotes and orders', () => {
       const old = await quotes.create(customer.userId, { ...quoteBody({ fulfilmentMethod: 'PICKUP', dropoff: undefined, paymentMethod: 'CASH' }), tipMinor: '0', ageConfirmed: false, items: quoteBody().items.map((i) => ({ modifierIds: [], ...i })) } as never, new Date(Date.now() - 3600_000));
       const r = await order(customer, old.id).expect(409);
       expect(r.body.code).toBe('QUOTE_EXPIRED');
+      conforms(C.QuoteConflict, r.body);
       expect(r.body.quote.id).not.toBe(old.id);
 
       const q = (await quote(customer).expect(201)).body;
@@ -226,7 +236,9 @@ describe('Catalogue, quotes and orders', () => {
       await move(owner, o.id, { machine: 'PAYMENT', to: 'SUCCEEDED', as: 'MERCHANT' }).expect(200);
       const done = (await move(owner, o.id, { machine: 'FULFILMENT', to: 'COLLECTED', as: 'MERCHANT' }).expect(200)).body;
       expect(done).toMatchObject({ fulfilmentStatus: 'COLLECTED', paymentStatus: 'SUCCEEDED' });
+      conforms(C.Order, done);
       const events = (await http().get(`/v1/orders/${o.id}/events`).set(customer.auth).expect(200)).body;
+      for (const e of events) conforms(C.OrderEventDto, e);
       expect(events.map((e: { toState: string }) => e.toState)).toEqual(['CREATED', 'PLACED', 'MERCHANT_ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'SUCCEEDED', 'COLLECTED']);
       expect(events[1]).toMatchObject({ actorType: 'SYSTEM', reason: 'PAY_ON_SITE' });
       await expect(app.get(PrismaService).orderEvent.deleteMany({ where: { orderId: o.id } })).rejects.toThrow();
@@ -326,6 +338,7 @@ describe('Catalogue, quotes and orders', () => {
       await http().get(`/v1/partner/stores/${seeded.store.id}/orders`).set(stranger.auth).expect(403);
       const mine = await http().get('/v1/orders?limit=2').set(customer.auth).expect(200);
       expect(mine.body.items).toHaveLength(2);
+      conforms(C.OrderList, mine.body);
       expect(mine.body.nextCursor).toBeTruthy();
       void DROP_PIN;
     });

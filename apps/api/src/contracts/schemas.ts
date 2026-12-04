@@ -123,8 +123,8 @@ export const MerchantInput = z.object({
   displayName: text(120),
   type: z.enum(MERCHANT_TYPES),
   taxId: optionalText(60),
-});
-export const MerchantStatusInput = z.object({ status: z.enum(['APPROVED', 'SUSPENDED']), reason: text(500) });
+}).meta({ id: 'MerchantInput' });
+export const MerchantStatusInput = z.object({ status: z.enum(['APPROVED', 'SUSPENDED']), reason: text(500) }).meta({ id: 'MerchantStatusInput' });
 
 export const StoreInput = z.object({
   cityId: Id,
@@ -141,11 +141,12 @@ export const StoreInput = z.object({
   quartier: text(120),
   phone: text(30),
   location: LatLng,
-});
-export const StoreUpdate = patchOf(StoreInput.omit({ cityId: true })).extend({ reason: text(500) });
-export const StoreHoursInput = z.object({ hours: z.array(OpeningHours).max(50), reason: text(500) });
-export const StoreExceptionInput = StoreException.extend({ reason: text(500) });
-export const StoreStatusInput = z.object({ status: z.enum(STORE_STATUSES), busyExtraMinutes: z.number().int().min(0).max(240).optional(), reason: optionalText(500) });
+}).meta({ id: 'StoreInput' });
+export const StoreUpdate = patchOf(StoreInput.omit({ cityId: true })).extend({ reason: text(500) }).meta({ id: 'StoreUpdate' });
+export const StoreHoursInput = z.object({ hours: z.array(OpeningHours).max(50), reason: text(500) }).meta({ id: 'StoreHoursInput' });
+export const StoreExceptionInput = StoreException.extend({ reason: text(500) }).meta({ id: 'StoreExceptionInput' });
+export const StoreStatusInput = z.object({ status: z.enum(STORE_STATUSES), busyExtraMinutes: z.number().int().min(0).max(240).optional(), reason: optionalText(500) }).meta({ id: 'StoreStatusInput' });
+export const StoreStatusResult = z.object({ id: Id, status: z.enum(STORE_STATUSES), busyExtraMinutes: z.number().int() }).meta({ id: 'StoreStatusResult' });
 
 export const ModifierInput = z.object({ nameFr: text(120), nameEn: text(120), priceDeltaMinor: minor.default('0'), inStock: z.boolean().default(true) });
 export const ModifierGroupInput = z.object({
@@ -170,8 +171,8 @@ export const ProductInput = z.object({
   prescriptionRequired: z.boolean().default(false),
   prepMinutes: z.number().int().min(0).max(24 * 60).nullable().optional(),
   modifierGroups: z.array(ModifierGroupInput).max(20).default([]),
-});
-export const ProductUpdate = patchOf(ProductInput);
+}).meta({ id: 'ProductInput' });
+export const ProductUpdate = patchOf(ProductInput).meta({ id: 'ProductUpdate' });
 
 // ───────────── Addresses ─────────────
 
@@ -188,7 +189,7 @@ export const AddressInput = z
     contactPhone: text(30),
   })
   .meta({ id: 'AddressInput' });
-export const AddressUpdate = patchOf(AddressInput);
+export const AddressUpdate = patchOf(AddressInput).meta({ id: 'AddressUpdate' });
 export const Address = z
   .object({
     id: Id,
@@ -206,7 +207,7 @@ export const Address = z
     inZone: z.boolean(),
   })
   .meta({ id: 'Address' });
-export const AddressCheckInput = z.object({ location: LatLng, accuracyMeters: z.number().int().min(0).max(100_000).nullable().optional() });
+export const AddressCheckInput = z.object({ location: LatLng, accuracyMeters: z.number().int().min(0).max(100_000).nullable().optional() }).meta({ id: 'AddressCheckInput' });
 export const AddressCheck = z
   .object({
     inZone: z.boolean(),
