@@ -1,18 +1,38 @@
-import swc from 'unplugin-swc';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { Client } from 'pg';
+import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
 
-// Local runs read the repo-root .env; CI sets DATABASE_URL / REDIS_URL directly.
+// Runs against a REAL PostgreSQL 16 + PostGIS and Redis (CLAUDE.md §11.1) — never mocks.
+// History and audit tables are append-only, so every run gets its own brand-new
+// database (created here, migrated and seeded in global-setup, dropped at the end).
 const envFile = resolve(__dirname, '../../.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
+process.env.ADMIN_DEV_TOKEN ??= 'integration-test-token-0123456789abcdef';
+process.env.APP_ENV = 'development';
 
-// Runs against a REAL PostgreSQL 16 + PostGIS and Redis (CLAUDE.md §11.1) — never mocks.
-export default defineConfig({
-  plugins: [swc.vite({ module: { type: 'es6' } })],
-  test: {
-    include: ['test/integration/**/*.int.test.ts'],
-    testTimeout: 20_000,
-    fileParallelism: false,
-  },
+export default defineConfig(async () => {
+  const base = new URL(process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL ?? '');
+  const runDb = `yetari_it${Date.now()}`;
+  const admin = new Client({ connectionString: base.toString() });
+  await admin.connect();
+  await admin.query(`CREATE DATABASE "${runDb}"`);
+  await admin.end();
+  const runUrl = new URL(base);
+  runUrl.pathname = `/${runDb}`;
+  process.env.INTEGRATION_ADMIN_DATABASE_URL = base.toString();
+  process.env.INTEGRATION_RUN_DATABASE = runDb;
+  process.env.DATABASE_URL = runUrl.toString();
+
+  return {
+    plugins: [swc.vite({ module: { type: 'es6' } })],
+    test: {
+      include: ['test/integration/**/*.int.test.ts'],
+      globalSetup: ['test/integration/global-setup.ts'],
+      testTimeout: 60_000,
+      hookTimeout: 60_000,
+      fileParallelism: false,
+    },
+  };
 });
