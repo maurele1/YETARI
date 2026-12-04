@@ -6,3 +6,4 @@ export { StatusBadge, type StatusBadgeProps, type StatusKind } from './StatusBad
 export { BottomNav, type BottomNavProps, type NavItem } from './BottomNav';
 export { Header, type HeaderProps } from './Header';
 export { interFonts } from './fonts';
+export { MaintenanceScreen, type MaintenanceScreenProps } from './MaintenanceScreen';

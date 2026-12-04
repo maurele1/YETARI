@@ -1,4 +1,9 @@
-import type { HealthResponse } from '@yetari/shared-types';
+import type {
+  AppName,
+  HealthResponse,
+  MaintenanceNotice,
+  SwitchesSnapshot,
+} from '@yetari/shared-types';
 
 export interface ApiClientOptions {
   baseUrl: string;
@@ -40,7 +45,54 @@ export function createApiClient({
 
   return {
     getHealth: () => get<HealthResponse>('/health'),
+    /** Server-driven switches for a place (most specific of country/city/zone wins). */
+    getSwitches: (scope: SwitchesScope = {}) => {
+      const q = new URLSearchParams();
+      for (const [k, v] of Object.entries(scope)) if (v) q.set(k, v);
+      const qs = q.toString();
+      return get<SwitchesSnapshot>(`/v1/config/switches${qs ? `?${qs}` : ''}`);
+    },
   };
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
+
+export interface SwitchesScope {
+  country?: string;
+  city?: string;
+  zone?: string;
+}
+
+/** What an app shows before its normal screens, from the switches snapshot. */
+export type AppGate =
+  | { kind: 'open' }
+  | { kind: 'maintenance'; message: string; expectedEndAt: string | null }
+  | { kind: 'unavailable' };
+
+/**
+ * Decides whether an app opens normally. `null` (switches not loaded yet or
+ * the network failed) opens the app: the server still refuses new work for a
+ * module that is off, so a weak network never locks people out of tracking
+ * an order in progress (§12, §16.52).
+ */
+export function appGate(
+  snapshot: SwitchesSnapshot | null,
+  app: AppName,
+  locale: 'fr' | 'en',
+): AppGate {
+  const entry = snapshot?.apps[app];
+  if (!entry || entry.available) return { kind: 'open' };
+  const notice: MaintenanceNotice | null = entry.notice;
+  if (!notice) return { kind: 'unavailable' };
+  return {
+    kind: 'maintenance',
+    message: locale === 'fr' ? notice.messageFr : notice.messageEn,
+    expectedEndAt: notice.expectedEndAt,
+  };
+}
+
+/** Whether a module accepts new work right now (hide its entry points otherwise). */
+export function moduleAvailable(snapshot: SwitchesSnapshot | null, moduleId: string): boolean {
+  return snapshot?.modules[moduleId]?.available ?? false;
+}
+export type { AppName, MaintenanceNotice, SwitchesSnapshot } from '@yetari/shared-types';

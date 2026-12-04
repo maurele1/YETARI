@@ -12,6 +12,9 @@ import {
 import { RulesService, type Actor, type ResolvedRule } from '../rules/rules.service';
 import { ScopeService, type ResolvedScope, type ScopeContext } from '../rules/scope.service';
 import type { ScopeLevel } from '../rules/registry';
+import type { MaintenanceNotice, SwitchesSnapshot } from '@yetari/shared-types';
+
+export type { SwitchesSnapshot };
 
 export interface ModuleStatus {
   id: string;
@@ -23,14 +26,6 @@ export interface ModuleStatus {
   /** Dependencies that make this module unavailable although its own state may be ON. */
   blockedBy: string[];
   source: ResolvedRule['source'];
-}
-
-export interface SwitchesSnapshot {
-  scope: { countryCode: string | null; chain: { level: ScopeLevel; id: string }[] };
-  generatedAt: string;
-  modules: Record<string, Omit<ModuleStatus, 'id' | 'source'>>;
-  flags: Record<string, boolean>;
-  apps: Record<AppName, { available: boolean; notice: unknown }>;
 }
 
 const FLAG_KEYS = RULES.filter((r) => r.key.startsWith('flag.')).map((r) => r.key);
@@ -93,7 +88,7 @@ export class SwitchesService {
     const apps = Object.fromEntries(
       (Object.entries(APP_MODULES) as [AppName, string][]).map(([app, moduleId], i) => {
         const available = modules.get(moduleId)?.available ?? false;
-        return [app, { available, notice: available ? null : (notices[i]?.value ?? null) }];
+        return [app, { available, notice: available ? null : ((notices[i]?.value as MaintenanceNotice | null) ?? null) }];
       }),
     ) as SwitchesSnapshot['apps'];
     return {
