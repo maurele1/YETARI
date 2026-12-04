@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { renderStateMachinesDoc } from '../../src/orders/state/docs';
 import { ASSIGNMENT, FULFILMENT, findTransitions, GUARD_DOCS, PAYMENT, PRESCRIPTION } from '../../src/orders/state/transitions';
 import { canonicalJson } from '../../src/orders/idempotency.service';
 import { maxChangeBps, normalisePriceValue } from '../../src/pricing/price-values';
@@ -44,5 +47,11 @@ describe('price values and approval threshold (§16.38)', () => {
 describe('idempotency payload hashing (§6)', () => {
   it('is independent of key order', () => {
     expect(canonicalJson({ b: 1, a: { d: 2, c: [1, 2] } })).toBe(canonicalJson({ a: { c: [1, 2], d: 2 }, b: 1 }));
+  });
+});
+
+describe('docs/state-machines.md', () => {
+  it('matches the transition tables (run `pnpm --filter @yetari/api docs:states`)', () => {
+    expect(readFileSync(join(__dirname, '../../../../docs/state-machines.md'), 'utf8')).toBe(renderStateMachinesDoc());
   });
 });

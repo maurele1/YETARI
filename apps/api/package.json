@@ -18,7 +18,8 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "typecheck": "tsc --noEmit",
     "staff:bootstrap-owner": "node dist/cli/bootstrap-owner.js",
-    "openapi": "tsx scripts/gen-openapi.ts"
+    "openapi": "tsx scripts/gen-openapi.ts",
+    "docs:states": "tsx scripts/gen-state-docs.ts"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",

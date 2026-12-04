@@ -4,7 +4,7 @@ import type { AssignmentStatus, FulfilmentStatus, OrderMachine, PaymentStatus, P
  * The three independent order state machines plus the pharmacy sub-flow
  * (§5.2–§5.5), as data. This module (apps/api/src/orders/state/) is the only
  * code allowed to change these fields (§2A.3); docs/state-machines.md is
- * generated from the same tables in spirit and must be kept in sync.
+ * generated from these tables (src/orders/state/docs.ts).
  */
 
 export type ActorType = 'CUSTOMER' | 'MERCHANT' | 'PHARMACIST' | 'RIDER' | 'SUPPORT' | 'SYSTEM';

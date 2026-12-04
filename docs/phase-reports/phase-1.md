@@ -99,7 +99,7 @@ Updated at the end of each step (CLAUDE.md §19). Only what was actually run is 
 ### Remaining before the next milestone
 
 - Step 1.3: staff and user sign-in, roles and permissions (replaces the interim admin token), WebSocket auth guards.
-- Step 1.4: catalogue and zone drawing in the admin, OpenAPI-generated client.
+- Step 1.4: catalogue and zone drawing in the admin, OpenAPI-generated client (done, see below).
 - Founder or accountant inputs: confirm VAT and any cash rounding step; final pilot neighbourhoods.
 
 ## Step 1.3: Sign-in, permissions, team access, legal acceptance and languages (2026-12-04)
@@ -141,5 +141,46 @@ Updated at the end of each step (CLAUDE.md §19). Only what was actually run is 
 
 ### Remaining before the next milestone
 
-- Step 1.4: catalogue and zone drawing in the admin, OpenAPI-generated client.
+- Step 1.4: catalogue and zone drawing in the admin, OpenAPI-generated client (done, see below).
 - Founder inputs: real SMS / WhatsApp / e-mail providers; lawyer-approved terms, privacy policy and staff confidentiality texts; who the first Owner is (run the bootstrap command once in each environment).
+
+## Step 1.4: Basic catalogue, addresses, quotes and idempotent orders (2026-12-04)
+
+### Implemented
+
+- **Catalogue** (§16.15, §16.16): merchants (status changes audited), stores with a PostGIS pin checked against the city's operating zones, weekly opening hours and dated exceptions (opening-hours tests cover overnight hours and closures), products with options and stock. Partial updates keep every field the request leaves out.
+- **Addresses** (§2, §16.23): GPS pin + landmark + quartier (+ optional photo/voice note reference), saved addresses, zone lookup at save time and an address check endpoint; an address outside every operating zone is refused with a clear message.
+- **Pricing center engine** (§16.38): a registry of every price type (delivery fees, distance bands, service fee, commission, small-order fee, VAT, etc.) with scopes PLATFORM / COUNTRY / CITY / ZONE / merchant levels, versions, effective dates and time windows, never retroactive, approval above a change threshold or always for sensitive prices, second approver required, rollback, audit, and a simulator that shows before / after for a sample order. No price is hard-coded (`check:constants`).
+- **Neighbourhood price grid** (ZONE_TO_ZONE matrix per city and service): versions, approvals, rollback (no approval needed for a rollback to an approved version), CSV export and import with a line-by-line preview.
+- **Maps** (§11): `MapsProvider` with routing and a straight-line fallback when routing fails; zones edited, archived, imported and exported as GeoJSON through `GeoRepository` (tagged templates only).
+- **Quotes** (§16.7, §2A.4): calculated only on the backend, with every line, its price version and its source recorded; expiry; one quote → one order.
+- **Idempotent orders** (§2A.8, §6): `Idempotency-Key` required; the same key and body return the same order; a different body with the same key is refused; parallel retries of the same request return the same order instead of an error. Immutable snapshots of items, prices, merchant and addresses (§2A.6).
+- **Order state machines** (§5, §2A.3): fulfilment, payment, assignment and prescription statuses in separate tables of allowed transitions, with actors and guards, every change audited. `docs/state-machines.md` is generated from those tables, and a test fails if it is out of date.
+- **API contracts**: zod schemas for every request and response; `GET /v1/openapi.json` (OpenAPI 3.1); `packages/api-client` generates typed TypeScript from it (`pnpm gen:api`) with a small fetch client that adds the token, a timeout and idempotency keys. CI runs `pnpm check:openapi` so the committed document never drifts from the code.
+- **Messages**: every new error code and quote line in French and English, with a test that fails when a code has no message.
+- **Admin dashboard**: Pricing center (every price at the chosen place with its source, pending approvals, detail page with change form, simulator, versions and audit), neighbourhood grid page (edit, approve, rollback, CSV import/export), and Zones (map with click-to-draw, edit, archive, GeoJSON import/export).
+
+### Simulated or pending
+
+- **Maps provider is the mock** (straight-line distances); an OSRM server can be configured but none was used here. Admin map tiles default to OpenStreetMap (`NEXT_PUBLIC_MAP_TILE_URL` sets a hosted provider); tiles could not load in this sandbox, so the drawing was checked without the background map.
+- **Payment is a simulated status change only**; the mobile money aggregator comes with the payments step.
+- **Pickup and delivery codes** and rider dispatch come in step 1.7; until then the readiness count of online riders is always 0.
+- Sign-in routes appear in the OpenAPI document with untyped bodies (their contracts are not zod schemas yet).
+- **VAT rate and default prices are proposals** for the founder to confirm in the Pricing center.
+- Docker was not available here; checks ran against local PostgreSQL 16 + PostGIS and Redis.
+
+### Commands actually run and results
+
+| Command                                                                                | Result                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`, `pnpm lint`                                                          | 18/18 tasks passed each                                                                                                                                                                                                                                                                                                                                     |
+| `pnpm test` (unit)                                                                     | api 187, money 35, ui 26, api-client 12, i18n 10, config 6: all passed                                                                                                                                                                                                                                                                                      |
+| `pnpm test:integration` (real PostGIS + Redis, fresh database)                         | 11 files, 217 tests passed, including the order flow and pricing (11)                                                                                                                                                                                                                                                                                       |
+| `pnpm check:constants`, `pnpm check:i18n`, `pnpm check:contrast`, `pnpm check:openapi` | Passed (i18n: 510 keys, fr and en 100 %)                                                                                                                                                                                                                                                                                                                    |
+| `pnpm build`                                                                           | 7/7 tasks passed                                                                                                                                                                                                                                                                                                                                            |
+| Admin `next build` + `next start` with the API, headless browser                       | Drew an operating zone and two neighbourhoods; Pricing list (14 prices) with sources; changed a price; simulator showed +500 XAF; a change needing approval stayed pending, self-approval was refused and a second Owner approved it; saved the neighbourhood grid; CSV preview showed a line error; CSV export; no overflow at phone width; no page errors |
+
+### Remaining before the next milestone
+
+- Step 1.5: stores and catalogue for all merchant types.
+- Founder inputs: confirm the VAT rate and every default price; final list of pilot neighbourhoods drawn on the map; choose a hosted map tile provider and a routing server (OSRM or a paid provider).

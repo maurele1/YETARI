@@ -4,3 +4,4 @@ BUILD_PLAN.md
 pnpm-lock.yaml
 packages/api-client/openapi.json
 packages/api-client/src/schema.gen.ts
+docs/state-machines.md

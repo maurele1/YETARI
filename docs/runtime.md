@@ -67,6 +67,22 @@ Mobile native modules follow Expo SDK 58's `bundledNativeModules.json` exactly (
 
 No new crypto library: OTP, TOTP (RFC 6238), scrypt PIN hashing and AES-256-GCM use `node:crypto`.
 
+## Dependencies added in step 1.4 and why (CLAUDE.md §19)
+
+| Dependency                                                     | Why                                                                                                                                                                                                                  |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@yetari/money` in apps/api                                    | Integer minor-unit arithmetic and rounding (§4) for the fee calculator.                                                                                                                                              |
+| `openapi-typescript` 7.13.0 (api-client, dev only)             | Generates `packages/api-client/src/schema.gen.ts` from the OpenAPI document (§16.51). It declares a TypeScript 5 peer; generation was run and checked with our TypeScript 6.0.3 (pnpm prints a peer warning only).   |
+| `openapi-fetch` 0.17.0 (api-client)                            | Small typed `fetch` wrapper (about 6 kB) over the generated types: paths, bodies and responses checked at compile time.                                                                                              |
+| `leaflet` 1.9.4, `@types/leaflet` 1.9.22 (admin, browser only) | Map for the admin zone tools (§16.22): display zones and draw polygons by clicking. No drawing plugin; the click-to-draw tool is our own code. `@types/leaflet` 1.9.23 was under two weeks old, so 1.9.22 is pinned. |
+
+No new server dependency for routing: the OSRM provider uses `fetch`. Map tiles in the admin default to OpenStreetMap (attribution shown); set `NEXT_PUBLIC_MAP_TILE_URL` to use a hosted tile provider in production.
+
+### Generated files
+
+- `pnpm gen:api` rewrites `packages/api-client/openapi.json` and `src/schema.gen.ts`; CI runs `pnpm check:openapi` and fails when they are out of date.
+- `pnpm --filter @yetari/api docs:states` rewrites `docs/state-machines.md`; a unit test fails when it is out of date.
+
 ## Node 26 LTS evaluation (step 1.1)
 
 Node 26.14.0 (LTS "Lithium", released 2026-11-30) was tested on a copy of this repo:
