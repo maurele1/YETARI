@@ -1,0 +1,39 @@
+# Local development infrastructure (CLAUDE.md §11).
+# Start: pnpm infra:up   Stop: pnpm infra:down
+name: yetari
+
+services:
+  postgres:
+    # PostgreSQL 16 + PostGIS 3.5. Pinned tag; bump deliberately.
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-yetari}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yetari}
+      POSTGRES_DB: ${POSTGRES_DB:-yetari_dev}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  redisdata:
