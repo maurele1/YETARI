@@ -1,0 +1,21 @@
+{
+  "name": "@yetari/money",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Money: integer amountMinor + ISO 4217 currency, rounding rules (§4). Implemented in step 1.2.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "vitest": "4.1.12"
+  }
+}
