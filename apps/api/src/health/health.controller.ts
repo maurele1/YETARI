@@ -1,6 +1,7 @@
 import { Controller, Get, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { HealthResponse } from '@yetari/shared-types';
+import { Public } from '../auth/decorators';
 import { HealthService } from './health.service';
 
 /**
@@ -12,6 +13,7 @@ import { HealthService } from './health.service';
 export class HealthController {
   constructor(private readonly health: HealthService) {}
 
+  @Public()
   @Get()
   async get(@Res({ passthrough: true }) res: Response): Promise<HealthResponse> {
     const result = await this.health.check();

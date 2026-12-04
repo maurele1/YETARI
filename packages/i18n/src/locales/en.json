@@ -159,5 +159,6 @@
   "errors.OWNER_CONFIRMATION_REQUIRED": "Only an Owner can grant this position.",
   "errors.INVITE_INVALID": "This invitation is no longer valid.",
   "errors.LANGUAGE_NOT_READY": "This language is not complete and reviewed yet.",
-  "errors.RATE_LIMITED": "Too many requests. Try again shortly."
+  "errors.RATE_LIMITED": "Too many requests. Try again shortly.",
+  "errors.LEGAL_ACCEPTANCE_REQUIRED": "New terms must be accepted to continue."
 }

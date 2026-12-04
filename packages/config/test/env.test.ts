@@ -4,6 +4,8 @@ import { loadServerEnv } from '../src';
 const base = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/yetari',
   REDIS_URL: 'redis://localhost:6379',
+  AUTH_SECRET: 'x'.repeat(32),
+  DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
 };
 
 describe('loadServerEnv', () => {
@@ -20,6 +22,13 @@ describe('loadServerEnv', () => {
     expect(() =>
       loadServerEnv({ ...base, APP_ENV: 'production', NODE_ENV: 'development' }),
     ).toThrow();
+  });
+  it('requires the sign-in secrets', () => {
+    expect(() => loadServerEnv({ ...base, AUTH_SECRET: 'short' })).toThrow(/AUTH_SECRET/);
+    expect(() => loadServerEnv({ ...base, DATA_ENCRYPTION_KEY: 'abc' })).toThrow(/DATA_ENCRYPTION_KEY/);
+  });
+  it('refuses mock message providers in production', () => {
+    expect(() => loadServerEnv({ ...base, APP_ENV: 'production', NODE_ENV: 'production' })).toThrow(/Mock/);
   });
   it('splits CORS origins', () => {
     expect(loadServerEnv({ ...base, CORS_ORIGINS: 'http://a, http://b' }).CORS_ORIGINS).toEqual([

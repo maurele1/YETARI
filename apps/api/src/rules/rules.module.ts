@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { InterimStaffGuard } from '../auth/interim-staff.guard';
 import { AdminGeoController } from '../geo/geo.controller';
 import { GeoRepository } from '../geo/geo.repository';
 import { AdminModulesController, PublicSwitchesController } from '../switches/switches.controller';
@@ -10,7 +9,7 @@ import { ScopeService } from './scope.service';
 
 @Module({
   controllers: [RulesController, PublicSwitchesController, AdminModulesController, AdminGeoController],
-  providers: [RulesService, ScopeService, SwitchesService, GeoRepository, InterimStaffGuard],
+  providers: [RulesService, ScopeService, SwitchesService, GeoRepository],
   exports: [RulesService, ScopeService, SwitchesService, GeoRepository],
 })
 export class RulesModule {}

@@ -22,16 +22,21 @@ export const serverEnvSchema = z.object({
         .filter(Boolean),
     ),
   SENTRY_DSN: z.string().optional().default(''),
-  /**
-   * INTERIM (until staff sign-in in step 1.3): shared secret for the admin API in
-   * local development only. Ignored outside APP_ENV=development.
-   */
-  ADMIN_DEV_TOKEN: z
-    .string()
-    .min(24, 'ADMIN_DEV_TOKEN must be at least 24 characters')
-    .optional()
-    .or(z.literal('').transform(() => undefined)),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  /** HMAC key for one-time codes, tokens and rate-limit keys (§10.2). Rotate per environment. */
+  AUTH_SECRET: z.string().min(32, 'AUTH_SECRET must be at least 32 characters'),
+  /** 32-byte key, base64, for sensitive fields such as authenticator secrets (§10.4, locked protection). */
+  DATA_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'DATA_ENCRYPTION_KEY must be 32 bytes in base64'),
+  /** Where invitation links point (the admin dashboard). */
+  ADMIN_PUBLIC_URL: z.string().url().default('http://localhost:3000'),
+  /** Message providers. `mock` keeps messages in memory and is refused in production. */
+  SMS_PROVIDER: z.enum(['mock']).default('mock'),
+  WHATSAPP_PROVIDER: z.enum(['mock']).default('mock'),
+  EMAIL_PROVIDER: z.enum(['mock']).default('mock'),
+  /** Number of reverse proxies in front of the API, so the client IP used for limits is correct. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -44,6 +49,12 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
   }
   if (parsed.data.APP_ENV === 'production' && parsed.data.NODE_ENV !== 'production') {
     throw new Error('APP_ENV=production requires NODE_ENV=production');
+  }
+  if (
+    parsed.data.APP_ENV === 'production' &&
+    [parsed.data.SMS_PROVIDER, parsed.data.WHATSAPP_PROVIDER, parsed.data.EMAIL_PROVIDER].includes('mock')
+  ) {
+    throw new Error('Mock message providers cannot run in production');
   }
   return parsed.data;
 }

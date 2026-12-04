@@ -159,5 +159,6 @@
   "errors.OWNER_CONFIRMATION_REQUIRED": "Seul un propriétaire peut accorder ce poste.",
   "errors.INVITE_INVALID": "Cette invitation n’est plus valable.",
   "errors.LANGUAGE_NOT_READY": "Cette langue n’est pas encore complète et relue.",
-  "errors.RATE_LIMITED": "Trop de demandes. Réessayez dans un instant."
+  "errors.RATE_LIMITED": "Trop de demandes. Réessayez dans un instant.",
+  "errors.LEGAL_ACCEPTANCE_REQUIRED": "De nouvelles conditions sont à accepter pour continuer."
 }
