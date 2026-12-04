@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "YETARI Rider",
+    "slug": "yetari-rider",
+    "scheme": "yetari-rider",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "cm.yetari.rider",
+      "predictiveBackGestureEnabled": false
+    },
+    "ios": { "bundleIdentifier": "cm.yetari.rider" },
+    "plugins": ["expo-router", "expo-font", "expo-localization"],
+    "experiments": { "typedRoutes": false }
+  }
+}

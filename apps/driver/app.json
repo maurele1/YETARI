@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "YETARI Driver",
+    "slug": "yetari-driver",
+    "scheme": "yetari-driver",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "cm.yetari.driver",
+      "predictiveBackGestureEnabled": false
+    },
+    "ios": { "bundleIdentifier": "cm.yetari.driver" },
+    "plugins": ["expo-router", "expo-font", "expo-localization"],
+    "experiments": { "typedRoutes": false }
+  }
+}
