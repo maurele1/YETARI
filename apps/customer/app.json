@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "YETARI",
+    "slug": "yetari",
+    "scheme": "yetari",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "cm.yetari.customer",
+      "predictiveBackGestureEnabled": false
+    },
+    "ios": { "bundleIdentifier": "cm.yetari.customer" },
+    "plugins": ["expo-router", "expo-font", "expo-localization"],
+    "experiments": { "typedRoutes": false }
+  }
+}

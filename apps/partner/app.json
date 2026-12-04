@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "YETARI Partner",
+    "slug": "yetari-partner",
+    "scheme": "yetari-partner",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "cm.yetari.partner",
+      "predictiveBackGestureEnabled": false
+    },
+    "ios": { "bundleIdentifier": "cm.yetari.partner" },
+    "plugins": ["expo-router", "expo-font", "expo-localization"],
+    "experiments": { "typedRoutes": false }
+  }
+}

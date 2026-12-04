@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/wght.css';
+@config '../../tailwind.config.ts';
+
+html {
+  font-family: theme(fontFamily.sans);
+}
+body {
+  @apply bg-surface-background text-text-primary text-body;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

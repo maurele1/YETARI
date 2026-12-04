@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+.turbo/
+.expo/
+web-build/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+!config/env/*.example
+android/
+ios/
+*.log
+.DS_Store
