@@ -22,6 +22,15 @@ export const serverEnvSchema = z.object({
         .filter(Boolean),
     ),
   SENTRY_DSN: z.string().optional().default(''),
+  /**
+   * INTERIM (until staff sign-in in step 1.3): shared secret for the admin API in
+   * local development only. Ignored outside APP_ENV=development.
+   */
+  ADMIN_DEV_TOKEN: z
+    .string()
+    .min(24, 'ADMIN_DEV_TOKEN must be at least 24 characters')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
 });
 
