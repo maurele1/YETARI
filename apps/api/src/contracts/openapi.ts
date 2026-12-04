@@ -1,0 +1,308 @@
+import { z } from 'zod';
+import { MatrixImportBody, MatrixSaveBody, PriceChangeBody, ReasonBody, SimulateBody, ZoneCreateBody, ZoneImportBody, ZoneUpdateBody } from './admin-schemas';
+import * as S from './schemas';
+
+/**
+ * OpenAPI document (§16.51): the REST API's source of truth, served at
+ * GET /v1/openapi.json and used to generate the typed client in
+ * packages/api-client. Request and response shapes come from the zod
+ * contracts the controllers parse with, so the document cannot drift from
+ * what the server accepts. Routes are listed here once; a test checks that
+ * every controller route is documented.
+ *
+ * Routes from steps 1.1–1.3 (sign-in, account, team, rules) are listed with
+ * untyped bodies until their controllers move to named contracts.
+ */
+
+type Schema = z.ZodType;
+type Response = Schema | { arrayOf: Schema } | 'object' | 'csv' | 'none';
+
+export interface Operation {
+  summary: string;
+  tag: string;
+  /** Default: needs a bearer access token. */
+  public?: true;
+  body?: Schema | 'object';
+  query?: z.ZodObject;
+  /** Plain query parameters without a contract yet. */
+  queryNames?: readonly string[];
+  headers?: ReadonlyArray<{ name: string; required: boolean; description: string }>;
+  response?: Response;
+  /** Default 200 for GET, 201 for POST (NestJS defaults). */
+  status?: number;
+  errors?: Record<number, Schema>;
+}
+
+const object = 'object' as const;
+const IDEMPOTENCY = [{ name: 'Idempotency-Key', required: true, description: 'Same key on every retry of one order (8–128 of A-Z a-z 0-9 _ - : .).' }];
+
+export const ROUTES: Record<string, Operation> = {
+  // ───────────── Health and public config ─────────────
+  'GET /health': { summary: 'Liveness and dependency health', tag: 'platform', public: true, response: object },
+  'GET /v1/config/switches': { summary: 'Module switches for an app at a place (§16.52)', tag: 'platform', public: true, queryNames: ['country', 'city', 'zone'], response: object },
+  'GET /v1/openapi.json': { summary: 'This document', tag: 'platform', public: true, response: object },
+
+  // ───────────── Sign-in and account (step 1.3) ─────────────
+  'GET /v1/auth/methods': { summary: 'Sign-in methods for a phone or e-mail', tag: 'auth', public: true, queryNames: ['country'], response: object },
+  'POST /v1/auth/otp/request': { summary: 'Send a one-time code', tag: 'auth', public: true, body: object, response: object },
+  'POST /v1/auth/otp/verify': { summary: 'Check a one-time code and sign in', tag: 'auth', public: true, body: object, response: object },
+  'POST /v1/auth/pin/sign-in': { summary: 'Sign in with a PIN on a trusted device', tag: 'auth', public: true, body: object, response: object },
+  'POST /v1/auth/mfa/verify': { summary: 'Second factor for staff', tag: 'auth', public: true, body: object, response: object },
+  'POST /v1/auth/refresh': { summary: 'Rotate the refresh token', tag: 'auth', public: true, body: object, response: object },
+  'POST /v1/auth/logout': { summary: 'End this session', tag: 'auth', response: object },
+  'POST /v1/auth/logout-all': { summary: 'End every session', tag: 'auth', response: object },
+  'GET /v1/legal/current': { summary: 'Current legal texts', tag: 'auth', public: true, queryNames: ['audience'], response: object },
+  'GET /v1/me': { summary: 'The signed-in person', tag: 'account', response: object },
+  'PATCH /v1/me': { summary: 'Update name, language or e-mail', tag: 'account', body: object, response: object },
+  'GET /v1/me/legal': { summary: 'Legal texts still to accept', tag: 'account', response: object },
+  'POST /v1/me/legal/accept': { summary: 'Accept legal texts', tag: 'account', body: object, response: object },
+  'GET /v1/me/sessions': { summary: 'Signed-in sessions', tag: 'account', response: object },
+  'DELETE /v1/me/sessions/:id': { summary: 'End a session', tag: 'account', response: object },
+  'GET /v1/me/devices': { summary: 'Trusted devices', tag: 'account', response: object },
+  'DELETE /v1/me/devices/:id': { summary: 'Forget a device', tag: 'account', response: object },
+  'POST /v1/me/step-up/request': { summary: 'Code for a sensitive action', tag: 'account', body: object, response: object },
+  'POST /v1/me/step-up/verify': { summary: 'Confirm a sensitive action', tag: 'account', body: object, response: object },
+  'PUT /v1/me/pin': { summary: 'Set or change the PIN', tag: 'account', body: object, response: object },
+  'GET /v1/team-invites/:token': { summary: 'Open a staff invitation', tag: 'team', public: true, response: object },
+  'POST /v1/team-invites/:token/start': { summary: 'Start accepting an invitation', tag: 'team', public: true, body: object, response: object },
+  'POST /v1/team-invites/:token/verify': { summary: 'Verify the invitation code', tag: 'team', public: true, body: object, response: object },
+  'POST /v1/team-invites/:token/activate': { summary: 'Activate the staff account', tag: 'team', public: true, body: object, response: object },
+
+  // ───────────── Catalogue (§16.3, §16.15) ─────────────
+  'GET /v1/catalogue/stores': { summary: 'Open stores in a city', tag: 'catalogue', public: true, query: S.StoreListQuery, response: S.StoreList },
+  'GET /v1/catalogue/stores/:id': { summary: 'A store with its products', tag: 'catalogue', public: true, response: S.StoreDetail },
+  'POST /v1/partner/stores/:id/status': { summary: 'Open, busy, pause or close a store', tag: 'partner', body: S.StoreStatusInput, response: S.StoreStatusResult },
+  'GET /v1/partner/stores/:id/orders': { summary: 'Orders of a store', tag: 'partner', query: S.OrderListQuery, response: S.OrderList },
+
+  // ───────────── Addresses (§12.1) ─────────────
+  'POST /v1/addresses/check': { summary: 'Zone and accuracy check while placing the pin', tag: 'addresses', body: S.AddressCheckInput, response: S.AddressCheck, status: 200 },
+  'GET /v1/me/addresses': { summary: 'Saved addresses', tag: 'addresses', response: { arrayOf: S.Address } },
+  'POST /v1/me/addresses': { summary: 'Save an address', tag: 'addresses', body: S.AddressInput, response: S.Address },
+  'PATCH /v1/me/addresses/:id': { summary: 'Edit a saved address', tag: 'addresses', body: S.AddressUpdate, response: S.Address },
+  'DELETE /v1/me/addresses/:id': { summary: 'Remove a saved address', tag: 'addresses', response: 'none', status: 204 },
+
+  // ───────────── Quotes and orders (§6, §5, §16.7) ─────────────
+  'POST /v1/quotes': { summary: 'Price a cart or parcel (server-side, expires)', tag: 'orders', body: S.QuoteRequest, response: S.Quote },
+  'GET /v1/quotes/:id': { summary: 'A quote', tag: 'orders', response: S.Quote },
+  'POST /v1/orders': {
+    summary: 'Order from a valid quote. Retries with the same key return the same order (header Idempotent-Replayed: true).',
+    tag: 'orders',
+    headers: IDEMPOTENCY,
+    body: S.CreateOrder,
+    response: S.Order,
+    errors: { 409: S.QuoteConflict },
+  },
+  'GET /v1/orders': { summary: 'My orders, newest first', tag: 'orders', query: S.OrderListQuery, response: S.OrderList },
+  'GET /v1/orders/:id': { summary: 'An order', tag: 'orders', response: S.Order },
+  'GET /v1/orders/:id/events': { summary: 'Status history of an order', tag: 'orders', response: { arrayOf: S.OrderEventDto } },
+  'POST /v1/orders/:id/transitions': { summary: 'One status change, as customer, merchant, rider or support', tag: 'orders', body: S.TransitionInput, response: S.Order, status: 200 },
+  'POST /v1/orders/:id/age-check': { summary: 'Record the ID check at handover (§16.48)', tag: 'orders', body: S.AgeCheckInput, response: S.Order, status: 200 },
+
+  // ───────────── Admin: catalogue ─────────────
+  'GET /v1/admin/merchants': { summary: 'Merchants', tag: 'admin-catalogue', queryNames: ['country'], response: object },
+  'POST /v1/admin/merchants': { summary: 'Create a merchant', tag: 'admin-catalogue', body: S.MerchantInput, response: object },
+  'PATCH /v1/admin/merchants/:id/status': { summary: 'Approve or suspend a merchant', tag: 'admin-catalogue', body: S.MerchantStatusInput, response: object },
+  'POST /v1/admin/merchants/:id/stores': { summary: 'Create a store', tag: 'admin-catalogue', body: S.StoreInput, response: object },
+  'GET /v1/admin/stores/:id': { summary: 'A store, including hidden products', tag: 'admin-catalogue', response: S.StoreDetail },
+  'PATCH /v1/admin/stores/:id': { summary: 'Edit a store', tag: 'admin-catalogue', body: S.StoreUpdate, response: object },
+  'PUT /v1/admin/stores/:id/hours': { summary: 'Weekly opening hours', tag: 'admin-catalogue', body: S.StoreHoursInput, response: object },
+  'PUT /v1/admin/stores/:id/exceptions': { summary: 'Holiday or special hours', tag: 'admin-catalogue', body: S.StoreExceptionInput, response: object },
+  'DELETE /v1/admin/stores/:id/exceptions/:date': { summary: 'Remove a holiday', tag: 'admin-catalogue', body: ReasonBody, response: object },
+  'POST /v1/admin/stores/:id/status': { summary: 'Store status', tag: 'admin-catalogue', body: S.StoreStatusInput, response: S.StoreStatusResult },
+  'POST /v1/admin/stores/:id/products': { summary: 'Add a product', tag: 'admin-catalogue', body: S.ProductInput, response: S.Product },
+  'PATCH /v1/admin/products/:id': { summary: 'Edit a product', tag: 'admin-catalogue', body: S.ProductUpdate, response: S.Product },
+
+  // ───────────── Admin: orders ─────────────
+  'GET /v1/admin/orders': { summary: 'Latest orders in a city', tag: 'admin-orders', queryNames: ['city'], response: { arrayOf: S.Order } },
+  'GET /v1/admin/orders/:id': { summary: 'An order with its events and pricing provenance', tag: 'admin-orders', response: object },
+
+  // ───────────── Admin: Pricing center (§16.38) and matrix (§16.16) ─────────────
+  'GET /v1/admin/pricing/registry': { summary: 'Price types, groups and modes', tag: 'admin-pricing', response: object },
+  'GET /v1/admin/pricing/types/:key': { summary: 'A price type at a place: value in force, history, audit', tag: 'admin-pricing', queryNames: ['level', 'scopeId', 'service', 'at'], response: object },
+  'POST /v1/admin/pricing/types/:key/changes': { summary: 'Propose a new version', tag: 'admin-pricing', body: PriceChangeBody, response: object },
+  'GET /v1/admin/pricing/pending': { summary: 'Changes waiting for a second approver', tag: 'admin-pricing', response: object },
+  'POST /v1/admin/pricing/changes/:id/approve': { summary: 'Approve (another person)', tag: 'admin-pricing', body: ReasonBody, response: object },
+  'POST /v1/admin/pricing/changes/:id/reject': { summary: 'Reject', tag: 'admin-pricing', body: ReasonBody, response: object },
+  'POST /v1/admin/pricing/changes/:id/rollback': { summary: 'Restore an earlier version', tag: 'admin-pricing', body: ReasonBody, response: object },
+  'POST /v1/admin/pricing/simulate': { summary: 'Example quotes before and after a change', tag: 'admin-pricing', body: SimulateBody, response: object },
+  'GET /v1/admin/pricing/matrix/:cityId/:service': { summary: 'Neighbourhood price grid', tag: 'admin-pricing', response: object },
+  'PUT /v1/admin/pricing/matrix/:cityId/:service': { summary: 'Save a new grid version', tag: 'admin-pricing', body: MatrixSaveBody, response: object, status: 200 },
+  'GET /v1/admin/pricing/matrix/:cityId/:service/export': { summary: 'Grid as CSV', tag: 'admin-pricing', response: 'csv' },
+  'POST /v1/admin/pricing/matrix/:cityId/:service/import/preview': { summary: 'Check a CSV without saving', tag: 'admin-pricing', body: MatrixImportBody, response: object },
+  'POST /v1/admin/pricing/matrix/:cityId/:service/import': { summary: 'Import a CSV when it has no errors', tag: 'admin-pricing', body: MatrixImportBody, response: object },
+  'POST /v1/admin/pricing/matrix-versions/:id/approve': { summary: 'Approve a grid version', tag: 'admin-pricing', body: ReasonBody, response: object },
+  'POST /v1/admin/pricing/matrix-versions/:id/reject': { summary: 'Reject a grid version', tag: 'admin-pricing', body: ReasonBody, response: object },
+  'POST /v1/admin/pricing/matrix-versions/:id/rollback': { summary: 'Restore a grid version', tag: 'admin-pricing', body: ReasonBody, response: object },
+
+  // ───────────── Admin: map tools (§16.22) ─────────────
+  'GET /v1/admin/geo/countries': { summary: 'Countries and cities', tag: 'admin-geo', response: object },
+  'GET /v1/admin/geo/cities/:id/zones': { summary: 'Zones of a city', tag: 'admin-geo', response: object },
+  'POST /v1/admin/geo/cities/:id/zones': { summary: 'Draw a zone', tag: 'admin-geo', body: ZoneCreateBody, response: object },
+  'PATCH /v1/admin/geo/zones/:id': { summary: 'Edit a zone', tag: 'admin-geo', body: ZoneUpdateBody, response: object },
+  'DELETE /v1/admin/geo/zones/:id': { summary: 'Archive a zone', tag: 'admin-geo', body: ReasonBody, response: object },
+  'GET /v1/admin/geo/cities/:id/zones/geojson': { summary: 'Zones as GeoJSON', tag: 'admin-geo', response: object },
+  'POST /v1/admin/geo/cities/:id/zones/geojson': { summary: 'Import zones from GeoJSON (all or nothing)', tag: 'admin-geo', body: ZoneImportBody, response: object },
+
+  // ───────────── Admin: Rules center, modules, legal, team (steps 1.2–1.3) ─────────────
+  'GET /v1/admin/rules/registry': { summary: 'Rule definitions', tag: 'admin-rules', response: object },
+  'GET /v1/admin/rules/resolved': { summary: 'Rules in force at a place', tag: 'admin-rules', queryNames: ['country', 'city', 'zone', 'at'], response: object },
+  'GET /v1/admin/rules/pending': { summary: 'Rule changes waiting for approval', tag: 'admin-rules', response: object },
+  'GET /v1/admin/rules/:key': { summary: 'A rule: value, history, audit', tag: 'admin-rules', queryNames: ['country', 'city', 'zone', 'at'], response: object },
+  'POST /v1/admin/rules/:key/changes': { summary: 'Propose a rule change', tag: 'admin-rules', body: object, response: object },
+  'POST /v1/admin/rules/changes/:id/approve': { summary: 'Approve a rule change', tag: 'admin-rules', body: object, response: object },
+  'POST /v1/admin/rules/changes/:id/reject': { summary: 'Reject a rule change', tag: 'admin-rules', body: object, response: object },
+  'POST /v1/admin/rules/changes/:id/rollback': { summary: 'Restore a rule version', tag: 'admin-rules', body: object, response: object },
+  'GET /v1/admin/modules': { summary: 'Module switches at a place', tag: 'admin-rules', queryNames: ['country', 'city', 'zone', 'at'], response: object },
+  'POST /v1/admin/modules/:id': { summary: 'Switch a module on or off', tag: 'admin-rules', body: object, response: object },
+  'POST /v1/admin/legal': { summary: 'Publish a legal text version', tag: 'admin-team', body: object, response: object },
+  'GET /v1/admin/team/permissions': { summary: 'Permission catalogue', tag: 'admin-team', response: object },
+  'GET /v1/admin/team/roles': { summary: 'Staff positions', tag: 'admin-team', response: object },
+  'POST /v1/admin/team/roles': { summary: 'Create a position', tag: 'admin-team', body: object, response: object },
+  'PUT /v1/admin/team/roles/:id': { summary: 'Edit a position', tag: 'admin-team', body: object, response: object },
+  'GET /v1/admin/team/members': { summary: 'Team members', tag: 'admin-team', response: object },
+  'GET /v1/admin/team/members/:userId': { summary: 'A team member', tag: 'admin-team', response: object },
+  'PUT /v1/admin/team/members/:userId/access': { summary: 'Change access', tag: 'admin-team', body: object, response: object },
+  'POST /v1/admin/team/members/:userId/:action': { summary: 'Suspend, reactivate or remove', tag: 'admin-team', body: object, response: object },
+  'GET /v1/admin/team/invites': { summary: 'Invitations', tag: 'admin-team', response: object },
+  'POST /v1/admin/team/invites': { summary: 'Invite someone', tag: 'admin-team', body: object, response: object },
+  'POST /v1/admin/team/invites/:id/confirm': { summary: 'Confirm an Owner invitation', tag: 'admin-team', body: object, response: object },
+  'POST /v1/admin/team/invites/:id/revoke': { summary: 'Revoke an invitation', tag: 'admin-team', body: object, response: object },
+  'GET /v1/admin/team/access-changes': { summary: 'Access changes waiting for approval', tag: 'admin-team', response: object },
+  'POST /v1/admin/team/access-changes/:id/:decision': { summary: 'Approve or reject an access change', tag: 'admin-team', body: object, response: object },
+  'GET /v1/admin/team/access-review': { summary: 'Access review list', tag: 'admin-team', response: object },
+};
+
+/** Development-only routes, never in the document. */
+export const UNDOCUMENTED_PREFIXES = ['/v1/dev/'] as const;
+
+function idOf(schema: Schema): string {
+  const id = z.globalRegistry.get(schema)?.id;
+  if (!id) throw new Error('OpenAPI: request/response schemas need .meta({ id })');
+  return id;
+}
+const ref = (schema: Schema) => ({ $ref: `#/components/schemas/${idOf(schema)}` });
+
+function content(r: Response | Schema | 'object') {
+  if (r === 'none') return undefined;
+  if (r === 'csv') return { 'text/csv': { schema: { type: 'string' } } };
+  if (r === 'object') return { 'application/json': { schema: { type: 'object', additionalProperties: true } } };
+  if ('arrayOf' in r) return { 'application/json': { schema: { type: 'array', items: ref(r.arrayOf) } } };
+  return { 'application/json': { schema: ref(r) } };
+}
+
+function clean(schema: Record<string, unknown>) {
+  const rest = { ...schema };
+  delete rest.$schema;
+  delete rest.$id;
+  return rest;
+}
+
+function refsIn(node: unknown, into: Set<string>) {
+  if (Array.isArray(node)) for (const n of node) refsIn(n, into);
+  else if (node && typeof node === 'object') {
+    for (const [k, v] of Object.entries(node)) {
+      if (k === '$ref' && typeof v === 'string') into.add(v.replace('#/components/schemas/', ''));
+      else refsIn(v, into);
+    }
+  }
+}
+
+/** Ids reachable from the given roots. */
+function closure(roots: Iterable<string>, schemas: Record<string, unknown>) {
+  const seen = new Set<string>();
+  const queue = [...roots];
+  while (queue.length) {
+    const id = queue.pop() as string;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const refs = new Set<string>();
+    refsIn(schemas[id], refs);
+    queue.push(...refs);
+  }
+  return seen;
+}
+
+function components() {
+  // Request bodies are described as the client sends them (fields with a default are optional);
+  // responses as the server returns them. A schema used on both sides must look the same on both.
+  const opts = { uri: (id: string) => `#/components/schemas/${id}`, unrepresentable: 'any' as const };
+  const input = z.toJSONSchema(z.globalRegistry, { ...opts, io: 'input' }).schemas as Record<string, Record<string, unknown>>;
+  const output = z.toJSONSchema(z.globalRegistry, { ...opts, io: 'output' }).schemas as Record<string, Record<string, unknown>>;
+  const requestRoots = new Set<string>();
+  const responseRoots = new Set<string>(['Error']);
+  for (const op of Object.values(ROUTES)) {
+    if (op.body && op.body !== 'object') requestRoots.add(idOf(op.body));
+    const r = op.response;
+    if (r && typeof r === 'object') responseRoots.add(idOf('arrayOf' in r ? r.arrayOf : r));
+    for (const e of Object.values(op.errors ?? {})) responseRoots.add(idOf(e));
+  }
+  const request = closure(requestRoots, input);
+  const response = closure(responseRoots, output);
+  const out: Record<string, unknown> = {};
+  for (const id of [...new Set([...request, ...response])].sort()) {
+    if (request.has(id) && response.has(id) && JSON.stringify(input[id]) !== JSON.stringify(output[id], (k, v: unknown) => (k === 'additionalProperties' && v === false ? undefined : v))) {
+      throw new Error(`OpenAPI: ${id} differs between request and response; give each side its own schema`);
+    }
+    out[id] = clean((request.has(id) ? input[id] : output[id]) as Record<string, unknown>);
+  }
+  return out;
+}
+
+function parameters(path: string, op: Operation) {
+  const params: Array<Record<string, unknown>> = [];
+  for (const m of path.matchAll(/:(\w+)/g)) params.push({ name: m[1], in: 'path', required: true, schema: { type: 'string' } });
+  if (op.query) {
+    for (const [name, field] of Object.entries(op.query.shape)) {
+      const f = field as Schema;
+      params.push({ name, in: 'query', required: !f.safeParse(undefined).success, schema: clean(z.toJSONSchema(f, { io: 'input', unrepresentable: 'any' }) as Record<string, unknown>) });
+    }
+  }
+  for (const name of op.queryNames ?? []) params.push({ name, in: 'query', required: false, schema: { type: 'string' } });
+  for (const h of op.headers ?? []) params.push({ name: h.name, in: 'header', required: h.required, description: h.description, schema: { type: 'string' } });
+  return params;
+}
+
+export function buildOpenApi(version: string) {
+  const paths: Record<string, Record<string, unknown>> = {};
+  for (const [route, op] of Object.entries(ROUTES)) {
+    const [method, path] = route.split(' ') as [string, string];
+    const oapiPath = path.replace(/:(\w+)/g, '{$1}');
+    const status = op.status ?? (method === 'POST' ? 201 : 200);
+    const responses: Record<string, unknown> = {
+      [status]: { description: 'OK', ...(op.response && content(op.response) ? { content: content(op.response) } : {}) },
+      default: { description: 'Error with a stable code (translated with errors.<code>)', content: content(S.ErrorBody) },
+    };
+    for (const [code, schema] of Object.entries(op.errors ?? {})) responses[code] = { description: 'Error', content: content(schema) };
+    const params = parameters(path, op);
+    paths[oapiPath] = {
+      ...paths[oapiPath],
+      [method.toLowerCase()]: {
+        operationId: operationId(method, path),
+        summary: op.summary,
+        tags: [op.tag],
+        ...(op.public ? { security: [] } : {}),
+        ...(params.length ? { parameters: params } : {}),
+        ...(op.body ? { requestBody: { required: true, content: content(op.body) } } : {}),
+        responses,
+      },
+    };
+  }
+  return {
+    openapi: '3.1.0',
+    info: { title: 'Yetari API', version, description: 'Money is integer minor units as strings plus an ISO 4217 currency. Errors carry a stable `code`.' },
+    servers: [{ url: '/' }],
+    security: [{ bearer: [] }],
+    components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } }, schemas: components() },
+    paths,
+  };
+}
+
+function operationId(method: string, path: string) {
+  const words = path
+    .replace(/^\/v1\//, '/')
+    .split(/[/.-]/)
+    .filter(Boolean)
+    .map((w) => (w.startsWith(':') ? `By${cap(w.slice(1))}` : cap(w)));
+  return method.toLowerCase() + words.join('');
+}
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);

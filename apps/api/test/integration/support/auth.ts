@@ -116,3 +116,27 @@ export function ip(): string {
 export function deviceId(): string {
   return `device-${randomUUID()}`;
 }
+
+/** Someone signed in to a partner app with the given memberships (merchant owner/staff, rider, pharmacist). */
+export async function memberSession(
+  app: INestApplication,
+  memberships: Array<{ role: 'MERCHANT_OWNER' | 'MERCHANT_STAFF' | 'RIDER' | 'PHARMACIST'; scopeType: 'MERCHANT' | 'STORE' | 'CITY' | 'COUNTRY'; scopeId: string; permissions?: string[] }>,
+  appName: 'partner' | 'rider' = 'partner',
+): Promise<TestPerson> {
+  const prisma = app.get(PrismaService);
+  const user = await prisma.user.create({
+    data: { phoneE164: phone(), countryCode: 'CM', memberships: { create: memberships.map((m) => ({ ...m, permissions: m.permissions ?? [] })) } },
+  });
+  await acceptAll(app, user.id, false);
+  const t = await app.get(SessionService).create({
+    userId: user.id,
+    countryCode: 'CM',
+    app: appName,
+    deviceId: `test-${randomUUID()}`,
+    method: 'SMS',
+    mfaVerified: false,
+    ip: null,
+    userAgent: null,
+  });
+  return { userId: user.id, token: t.accessToken, sessionId: t.sessionId, auth: { authorization: `Bearer ${t.accessToken}` } };
+}

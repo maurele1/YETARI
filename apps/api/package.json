@@ -2,7 +2,7 @@
   "name": "@yetari/api",
   "version": "0.1.0",
   "private": true,
-  "description": "Yetari backend: NestJS REST + Socket.IO (\u00a711).",
+  "description": "Yetari backend: NestJS REST + Socket.IO (§11).",
   "scripts": {
     "build": "nest build",
     "check:constants": "tsx scripts/check-business-constants.ts",
@@ -17,7 +17,9 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "typecheck": "tsc --noEmit",
-    "staff:bootstrap-owner": "node dist/cli/bootstrap-owner.js"
+    "staff:bootstrap-owner": "node dist/cli/bootstrap-owner.js",
+    "openapi": "tsx scripts/gen-openapi.ts",
+    "docs:states": "tsx scripts/gen-state-docs.ts"
   },
   "dependencies": {
     "@nestjs/common": "12.6.3",
@@ -29,6 +31,7 @@
     "@prisma/client": "7.10.1",
     "@yetari/config": "workspace:*",
     "@yetari/i18n": "workspace:*",
+    "@yetari/money": "workspace:*",
     "@yetari/shared-types": "workspace:*",
     "ioredis": "5.11.1",
     "reflect-metadata": "0.2.2",

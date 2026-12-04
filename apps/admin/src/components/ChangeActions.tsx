@@ -6,17 +6,22 @@ import { Feedback } from './Feedback';
 
 const input = 'bg-surface-card border-border-subtle rounded-sm border px-2 py-1 text-bodySmall';
 
+export type ChangeKind = 'rule' | 'price' | 'matrix';
+
 export function DecisionForm({
   id,
+  kind = 'rule',
   labels,
 }: {
   id: string;
+  kind?: ChangeKind;
   labels: { reason: string; approve: string; reject: string; errorTitle: string; done: string };
 }) {
   const [state, action, busy] = useActionState<ActionState, FormData>(decideChange, { ok: null });
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="kind" value={kind} />
       <input
         name="reason"
         required
@@ -52,15 +57,18 @@ export function DecisionForm({
 
 export function RollbackForm({
   id,
+  kind = 'rule',
   labels,
 }: {
   id: string;
+  kind?: ChangeKind;
   labels: { reason: string; rollback: string; errorTitle: string; done: string };
 }) {
   const [state, action, busy] = useActionState<ActionState, FormData>(rollbackChange, { ok: null });
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="kind" value={kind} />
       <input
         name="reason"
         required

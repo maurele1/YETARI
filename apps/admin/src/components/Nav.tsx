@@ -4,7 +4,7 @@ import { signOut } from '../app/session-actions';
 import { getTranslator } from '../app/i18n';
 import { canSee, getMe } from '../lib/me';
 
-type Section = 'status' | 'rules' | 'modules' | 'team' | 'settings';
+type Section = 'status' | 'rules' | 'pricing' | 'zones' | 'modules' | 'team' | 'settings';
 
 /** Main menu: only what the person may open (the API still checks every call, §2A.2). */
 export async function Nav({ active }: { active: Section }) {
@@ -13,6 +13,8 @@ export async function Nav({ active }: { active: Section }) {
   const links = [
     { key: 'status', href: '/', label: t('admin.nav.status'), show: true },
     { key: 'rules', href: '/rules?country=CM', label: t('admin.nav.rules'), show: canSee(me, 'rules.VIEW') },
+    { key: 'pricing', href: '/pricing?country=CM', label: t('admin.nav.pricing'), show: canSee(me, 'pricing.VIEW') },
+    { key: 'zones', href: '/zones', label: t('admin.nav.zones'), show: canSee(me, 'geo.VIEW') },
     { key: 'modules', href: '/modules?country=CM', label: t('admin.nav.modules'), show: canSee(me, 'switches.VIEW') },
     { key: 'team', href: '/team', label: t('admin.nav.team'), show: canSee(me, 'team.VIEW') },
   ].filter((l) => l.show);

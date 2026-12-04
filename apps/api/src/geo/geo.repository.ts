@@ -142,6 +142,69 @@ export class GeoRepository {
       WHERE "id" = ${cityId}::uuid`;
   }
 
+  /** Sets a store's pin (same transaction as the store row; a commit-time trigger requires it). */
+  async setStoreLocation(storeId: string, p: LatLng, db: Db = this.prisma): Promise<void> {
+    assertLatLng(p);
+    await db.$executeRaw`
+      UPDATE "Store" SET "location" = ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326)::geography
+      WHERE "id" = ${storeId}::uuid`;
+  }
+
+  async setAddressLocation(addressId: string, p: LatLng, db: Db = this.prisma): Promise<void> {
+    assertLatLng(p);
+    await db.$executeRaw`
+      UPDATE "Address" SET "location" = ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326)::geography
+      WHERE "id" = ${addressId}::uuid`;
+  }
+
+  async storeLocations(ids: readonly string[], db: Db = this.prisma): Promise<Map<string, LatLng>> {
+    if (ids.length === 0) return new Map();
+    const rows = await db.$queryRaw<Array<{ id: string; lat: number; lng: number }>>`
+      SELECT "id", ST_Y("location"::geometry) AS "lat", ST_X("location"::geometry) AS "lng"
+      FROM "Store" WHERE "id" = ANY(${[...ids]}::uuid[]) AND "location" IS NOT NULL`;
+    return new Map(rows.map((r) => [r.id, { lat: r.lat, lng: r.lng }]));
+  }
+
+  async addressLocations(ids: readonly string[], db: Db = this.prisma): Promise<Map<string, LatLng>> {
+    if (ids.length === 0) return new Map();
+    const rows = await db.$queryRaw<Array<{ id: string; lat: number; lng: number }>>`
+      SELECT "id", ST_Y("location"::geometry) AS "lat", ST_X("location"::geometry) AS "lng"
+      FROM "Address" WHERE "id" = ANY(${[...ids]}::uuid[]) AND "location" IS NOT NULL`;
+    return new Map(rows.map((r) => [r.id, { lat: r.lat, lng: r.lng }]));
+  }
+
+  /** Smallest pricing neighbourhood covering the point (§16.16), or null. */
+  async neighbourhoodAt(point: LatLng, cityId: string, db: Db = this.prisma): Promise<ZoneRow | null> {
+    const zones = await this.zonesCovering(point, { cityId, kinds: ['NEIGHBOURHOOD'] }, db);
+    return zones[0] ?? null;
+  }
+
+  /** Archives a zone (map tools): it stops matching points; history and prices keep its id. */
+  async archiveZone(zoneId: string, db: Db = this.prisma): Promise<void> {
+    await db.$executeRaw`UPDATE "Zone" SET "archivedAt" = now(), "updatedAt" = now() WHERE "id" = ${zoneId}::uuid AND "archivedAt" IS NULL`;
+  }
+
+  async zoneArea(zoneId: string, db: Db = this.prisma): Promise<GeoJsonMultiPolygon | null> {
+    const rows = await db.$queryRaw<Array<{ area: string }>>`
+      SELECT ST_AsGeoJSON("area", 6) AS "area" FROM "Zone" WHERE "id" = ${zoneId}::uuid`;
+    return rows[0] ? (JSON.parse(rows[0].area) as GeoJsonMultiPolygon) : null;
+  }
+
+  /** Validity of a drawn polygon (self-intersections, too few points) before saving. */
+  async geometryProblem(area: ZoneGeometry, db: Db = this.prisma): Promise<string | null> {
+    assertGeometry(area);
+    const geojson = JSON.stringify(area);
+    try {
+      const rows = await db.$queryRaw<Array<{ valid: boolean; reason: string }>>`
+        SELECT ST_IsValid(g) AS "valid", ST_IsValidReason(g) AS "reason"
+        FROM (SELECT ST_SetSRID(ST_GeomFromGeoJSON(${geojson}), 4326) AS g) s`;
+      const r = rows[0];
+      return r && !r.valid ? r.reason : null;
+    } catch {
+      return 'Invalid GeoJSON';
+    }
+  }
+
   /** Geodesic distance in metres between two points (ST_Distance on geography). */
   async distanceMeters(a: LatLng, b: LatLng, db: Db = this.prisma): Promise<number> {
     assertLatLng(a);

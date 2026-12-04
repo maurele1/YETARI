@@ -8,12 +8,15 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen": "openapi-typescript openapi.json -o src/schema.gen.ts"
   },
   "dependencies": {
-    "@yetari/shared-types": "workspace:*"
+    "@yetari/shared-types": "workspace:*",
+    "openapi-fetch": "0.17.0"
   },
   "devDependencies": {
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "openapi-typescript": "7.13.0"
   }
 }

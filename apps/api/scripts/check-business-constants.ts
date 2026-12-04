@@ -14,15 +14,16 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
+import { getPriceType } from '../src/pricing/registry';
 import { isRegisteredRule, RULE_GROUPS } from '../src/rules/registry';
 
 const ROOT = resolve(__dirname, '..');
 const SRC = join(ROOT, 'src');
 
 /** Folders that hold business logic. New business modules must be added here. */
-const BUSINESS_DIRS = ['src/rules', 'src/switches', 'src/auth', 'src/team', 'src/orders', 'src/pricing', 'src/dispatch', 'src/payments', 'src/ledger', 'src/catalogue'];
+const BUSINESS_DIRS = ['src/rules', 'src/switches', 'src/auth', 'src/team', 'src/orders', 'src/pricing', 'src/dispatch', 'src/payments', 'src/ledger', 'src/catalogue', 'src/addresses'];
 /** Files that legitimately declare constants. */
-const EXEMPT_FILES = ['src/rules/registry/', 'src/rules/locked-protections.ts'];
+const EXEMPT_FILES = ['src/rules/registry/', 'src/rules/locked-protections.ts', 'src/pricing/registry.ts'];
 
 const KEY_PREFIXES = ['module', 'flag', 'app', ...RULE_GROUPS];
 const KEY_PATTERN = new RegExp(`^(${KEY_PREFIXES.join('|')})\\.[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)*$`); // rule keys are camelCase; permissions (dispatch.VIEW) are not
@@ -55,7 +56,7 @@ for (const file of walk(SRC)) {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
       const parent = node.parent;
       const isImport = parent && (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent));
-      if (!isImport && KEY_PATTERN.test(node.text) && !isRegisteredRule(node.text)) {
+      if (!isImport && KEY_PATTERN.test(node.text) && !isRegisteredRule(node.text) && !getPriceType(node.text)) {
         problems.push(`${where}  unregistered rule key "${node.text}" (declare it in src/rules/registry)`);
       }
     }

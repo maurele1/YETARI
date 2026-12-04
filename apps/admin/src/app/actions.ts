@@ -71,24 +71,34 @@ export async function changeRule(_prev: ActionState, formData: FormData): Promis
     : { ok: false, message: res.message ?? `HTTP ${res.status}` };
 }
 
+/** Where a change lives: Rules center, Pricing center, or a neighbourhood grid version. */
+const CHANGE_PATHS = {
+  rule: { api: '/v1/admin/rules/changes', page: '/rules' },
+  price: { api: '/v1/admin/pricing/changes', page: '/pricing' },
+  matrix: { api: '/v1/admin/pricing/matrix-versions', page: '/pricing' },
+} as const;
+const changePath = (formData: FormData) => CHANGE_PATHS[(String(formData.get('kind') ?? 'rule') as keyof typeof CHANGE_PATHS)] ?? CHANGE_PATHS.rule;
+
 export async function decideChange(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const id = String(formData.get('id'));
+  const where = changePath(formData);
   const decision = String(formData.get('decision')) === 'reject' ? 'reject' : 'approve';
-  const res = await adminApi(`/v1/admin/rules/changes/${id}/${decision}`, {
+  const res = await adminApi(`${where.api}/${encodeURIComponent(id)}/${decision}`, {
     method: 'POST',
     body: { reason: formData.get('reason') },
   });
-  revalidatePath('/rules', 'layout');
+  revalidatePath(where.page, 'layout');
   return res.ok ? { ok: true } : { ok: false, message: res.message ?? `HTTP ${res.status}` };
 }
 
 export async function rollbackChange(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const id = String(formData.get('id'));
-  const res = await adminApi(`/v1/admin/rules/changes/${id}/rollback`, {
+  const where = changePath(formData);
+  const res = await adminApi(`${where.api}/${encodeURIComponent(id)}/rollback`, {
     method: 'POST',
     body: { reason: formData.get('reason') },
   });
-  revalidatePath('/rules', 'layout');
+  revalidatePath(where.page, 'layout');
   return res.ok ? { ok: true } : { ok: false, message: res.message ?? `HTTP ${res.status}` };
 }
 
