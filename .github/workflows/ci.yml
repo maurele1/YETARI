@@ -90,6 +90,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
+    env:
+      # engines.node pins 24.x; relax it for this job only so every pnpm command runs on 26.
+      npm_config_engine_strict: 'false'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -97,7 +100,7 @@ jobs:
         with:
           node-version: '26'
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --config.engine-strict=false
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build && pnpm test
         env:
           NEXT_TELEMETRY_DISABLED: '1'
