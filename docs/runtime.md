@@ -23,7 +23,7 @@ All dependency versions are **exact** (`.npmrc` has `save-exact=true`) and the l
 | React / React DOM                                                | 19.3.0                              | mobile apps + admin                           |
 | Next.js                                                          | 16.5.0                              | apps/admin (admin + partner web portal)       |
 | Tailwind CSS                                                     | 4.3.5                               | apps/admin                                    |
-| Prisma                                                           | not installed yet                   | arrives in step 1.2 (§11.1)                   |
+| Prisma (`prisma`, `@prisma/client`, `@prisma/adapter-pg`)        | 7.10.1                              | apps/api (§11.1)                              |
 | PostgreSQL + PostGIS                                             | 16 + 3.5 (`postgis/postgis:16-3.5`) | infra/docker-compose.yml, CI                  |
 | Redis                                                            | 7.4 (`redis:7.4-alpine`)            | infra/docker-compose.yml, CI                  |
 
@@ -43,6 +43,16 @@ Mobile native modules follow Expo SDK 58's `bundledNativeModules.json` exactly (
 | `@fontsource-variable/inter`              | Self-hosted Inter for the web admin (latin + latin-ext incl. French accents).                               |
 | `tsx`                                     | Runs the contrast-check script in CI.                                                                       |
 | `eslint`, `typescript-eslint`, `prettier` | Lint and format. ESLint 9 (maintenance line) is used because the Next.js ESLint ecosystem still targets it. |
+
+## Dependencies added in step 1.2 and why (CLAUDE.md §19)
+
+| Dependency                                 | Why                                                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma`, `@prisma/client` 7.10.1          | ORM required by §11. Uses the `prisma-client` generator (output in `apps/api/src/generated/prisma`, not committed) and `prisma.config.ts`.                    |
+| `@prisma/adapter-pg` 7.10.1                | Prisma 7 connects through a driver adapter; this one reuses the `pg` driver already installed in 1.1.                                                         |
+| `typescript` in apps/api (already in root) | The business-constant check (`pnpm check:constants`) parses the API source with the TypeScript compiler API to find unregistered rule keys and magic numbers. |
+
+`pnpm-workspace.yaml` allows the build scripts of `prisma` and `@prisma/engines` (`onlyBuiltDependencies`), which download the schema engine.
 
 ## Node 26 LTS evaluation (step 1.1)
 
