@@ -5,6 +5,7 @@ import { parseAt, scopeFromQuery } from '../common/query';
 import { LOCKED_PROTECTIONS } from './locked-protections';
 import { RULE_GROUPS } from './registry';
 import { RulesService, type ChangeRequest } from './rules.service';
+import { ScopeService } from './scope.service';
 
 /** Admin Rules center API (§16.39). Every write is audited with its reason. */
 @Controller('v1/admin/rules')
@@ -13,12 +14,21 @@ export class RulesController {
   constructor(
     private readonly rules: RulesService,
     private readonly audit: AuditService,
+    private readonly scopes: ScopeService,
   ) {}
 
   /** The registry the admin screens are generated from. */
   @Get('registry')
   registry() {
     return { groups: RULE_GROUPS, rules: this.rules.registry(), lockedProtections: LOCKED_PROTECTIONS };
+  }
+
+  /** Every rule's value in force at a scope (one query), for the admin overview. */
+  @Get('resolved')
+  async resolvedAll(@Query() q: { country?: string; city?: string; zone?: string; at?: string }) {
+    const scope = await this.scopes.resolve(scopeFromQuery(q));
+    const all = await this.rules.resolveMany(this.rules.registry().map((r) => r.key), scope, parseAt(q.at));
+    return { scope: { chain: scope.chain, countryCode: scope.countryCode, timeZone: scope.timeZone }, values: all };
   }
 
   @Get('pending')
