@@ -54,6 +54,19 @@ Mobile native modules follow Expo SDK 58's `bundledNativeModules.json` exactly (
 
 `pnpm-workspace.yaml` allows the build scripts of `prisma` and `@prisma/engines` (`onlyBuiltDependencies`), which download the schema engine.
 
+## Dependencies added in step 1.3 and why (CLAUDE.md §19)
+
+| Dependency                                                                         | Why                                                                                                                                      |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `zod` 4.6.7 (api)                                                                  | Validates every request body; failures become `400 VALIDATION` with field names only (never values).                                     |
+| `@nestjs/websockets`, `@nestjs/platform-socket.io` 12.6.3, `socket.io` 4.8.4 (api) | Live updates (§11 "REST + Socket.IO"): every connection and every subscription is authorised on the server.                              |
+| `socket.io-client` 4.8.4 (api, dev only)                                           | Integration tests for WebSocket authorisation.                                                                                           |
+| `qrcode` 1.5.4, `@types/qrcode` 1.5.6 (admin)                                      | QR code shown once when a staff member sets up the authenticator app; generated on the server from our own `otpauth://` link.            |
+| `expo-secure-store` 58.0.3 (4 mobile apps)                                         | Keeps the session tokens and the trusted-device secret in the Android Keystore / iOS Keychain. The web build uses the browser's storage. |
+| `@yetari/api-client`, `@yetari/i18n` in `@yetari/ui`                               | Shared sign-in, language and settings screens for the four apps.                                                                         |
+
+No new crypto library: OTP, TOTP (RFC 6238), scrypt PIN hashing and AES-256-GCM use `node:crypto`.
+
 ## Node 26 LTS evaluation (step 1.1)
 
 Node 26.14.0 (LTS "Lithium", released 2026-11-30) was tested on a copy of this repo:
