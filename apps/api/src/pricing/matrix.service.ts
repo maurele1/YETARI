@@ -103,7 +103,7 @@ export class MatrixService {
   }
 
   async saveVersion(
-    input: { cityId: string; service: string; cells: MatrixCellInput[]; effectiveFrom?: string; reason: string; confirmGuard?: boolean },
+    input: { cityId: string; service: string; cells: MatrixCellInput[]; effectiveFrom?: string; reason: string; confirmGuard?: boolean; rollbackOfId?: string },
     actor: Actor,
   ): Promise<PriceMatrixVersion & { needsApproval: boolean }> {
     this.assertService(input.service);
@@ -136,7 +136,8 @@ export class MatrixService {
         return neu ? relativeBps([old.amountMinor], [neu.amountMinor]) : 0;
       })
       .reduce((a, b) => Math.max(a, b), 0);
-    const needsApproval = changed > threshold;
+    // Restoring an already approved version applies at once, like a price rollback (§16.38).
+    const needsApproval = !input.rollbackOfId && changed > threshold;
 
     const lock = `matrix|${input.cityId}|${input.service}`;
     const version = await this.prisma.$transaction(async (tx) => {
@@ -155,13 +156,14 @@ export class MatrixService {
           effectiveFrom,
           reason,
           createdBy: actor.id,
+          rollbackOfId: input.rollbackOfId ?? null,
           cells: { create: cells },
         },
       });
       await this.audit.record(
         {
           actorId: actor.id,
-          action: needsApproval ? 'price_matrix.change_requested' : 'price_matrix.changed',
+          action: input.rollbackOfId ? 'price_matrix.rolled_back' : needsApproval ? 'price_matrix.change_requested' : 'price_matrix.changed',
           targetType: 'price_matrix',
           targetId: lock,
           before: current ? { version: current.version, cells: current.cells.length } : null,
@@ -219,6 +221,7 @@ export class MatrixService {
         cells: cells.map((c) => ({ originZoneId: c.originZoneId, destinationZoneId: c.destinationZoneId, amountMinor: c.amountMinor.toString() })),
         reason: `${reason ?? ''}`.trim() ? `${reason.trim()} (rollback to v${target.version})` : '',
         confirmGuard: true,
+        rollbackOfId: target.id,
       },
       actor,
     );
