@@ -1,0 +1,78 @@
+# Runtime and pinned versions (CLAUDE.md §11)
+
+All dependency versions are **exact** (`.npmrc` has `save-exact=true`) and the lockfile `pnpm-lock.yaml` is committed. CI installs with `--frozen-lockfile`.
+
+## Runtime
+
+| Item       | Version              | Where pinned                                                     |
+| ---------- | -------------------- | ---------------------------------------------------------------- |
+| Node.js    | **24.23.0** (24 LTS) | `.nvmrc`, `engines.node` (`>=24.11.0 <25`), `engine-strict=true` |
+| pnpm       | 10.34.9              | `packageManager` in root `package.json` (use Corepack)           |
+| Turborepo  | 2.11.13              | root `devDependencies`                                           |
+| TypeScript | 6.0.3 (strict)       | root + Expo SDK 58 expects `~6.0.3`                              |
+
+## Frameworks
+
+| Package                                                          | Version                             | Used by                                       |
+| ---------------------------------------------------------------- | ----------------------------------- | --------------------------------------------- |
+| NestJS (`@nestjs/core`, `common`, `platform-express`, `testing`) | 12.6.3                              | apps/api                                      |
+| Nest CLI                                                         | 12.0.15                             | apps/api                                      |
+| Expo SDK                                                         | 58.1.1                              | apps/customer, rider, driver, partner         |
+| Expo Router                                                      | 58.0.34                             | mobile apps                                   |
+| React Native                                                     | 0.88.1                              | mobile apps (version required by Expo SDK 58) |
+| React / React DOM                                                | 19.3.0                              | mobile apps + admin                           |
+| Next.js                                                          | 16.5.0                              | apps/admin (admin + partner web portal)       |
+| Tailwind CSS                                                     | 4.3.5                               | apps/admin                                    |
+| Prisma                                                           | not installed yet                   | arrives in step 1.2 (§11.1)                   |
+| PostgreSQL + PostGIS                                             | 16 + 3.5 (`postgis/postgis:16-3.5`) | infra/docker-compose.yml, CI                  |
+| Redis                                                            | 7.4 (`redis:7.4-alpine`)            | infra/docker-compose.yml, CI                  |
+
+Mobile native modules follow Expo SDK 58's `bundledNativeModules.json` exactly (expo-font 58.0.12, expo-localization 58.0.5, react-native-screens 4.30.1, react-native-safe-area-context 5.11.1, react-native-svg 15.16.0, react-native-web 0.21.4…).
+
+## Dependencies added in step 1.1 and why (CLAUDE.md §19)
+
+| Dependency                                | Why                                                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pg`                                      | Health check against PostgreSQL/PostGIS until Prisma lands in 1.2.                                          |
+| `ioredis`                                 | Redis client; BullMQ (queues) uses it, and /health pings Redis.                                             |
+| `zod`                                     | Validates environment variables at startup so a misconfigured environment refuses to start.                 |
+| `vitest`, `unplugin-swc`, `@swc/core`     | Test runner; SWC keeps NestJS decorator metadata in tests.                                                  |
+| `supertest`                               | HTTP assertions against the real Nest app in integration tests.                                             |
+| `lucide-react-native`, `lucide-react`     | One icon library (§2B.2) for mobile and web, same icon names.                                               |
+| `@expo-google-fonts/inter`                | Inter `.ttf` files bundled inside the mobile apps (no runtime download).                                    |
+| `@fontsource-variable/inter`              | Self-hosted Inter for the web admin (latin + latin-ext incl. French accents).                               |
+| `tsx`                                     | Runs the contrast-check script in CI.                                                                       |
+| `eslint`, `typescript-eslint`, `prettier` | Lint and format. ESLint 9 (maintenance line) is used because the Next.js ESLint ecosystem still targets it. |
+
+## Node 26 LTS evaluation (step 1.1)
+
+Node 26.14.0 (LTS "Lithium", released 2026-11-30) was tested on a copy of this repo:
+
+- `pnpm install --frozen-lockfile --force`: OK
+- `turbo run build lint typecheck test` (38 tasks): all passed
+- API integration tests against real PostGIS + Redis: 4/4 passed
+- `expo export --platform android` (customer app): OK
+- Every pinned package's `engines` field accepts Node 26 (Expo SDK 58 declares `^22.13 || ^24.3 || ^26.0`).
+
+**Decision: stay on Node 24 for now.** Everything installed today passes on Node 26, but Prisma, BullMQ and Sentry (added in steps 1.2–2.x) are not installed yet, and the hosting runtime and EAS Build images must also offer Node 26. CI runs an informational Node 26 job on every change; switch at the end of Phase 1 if it is still green with the full dependency set.
+
+## Local commands
+
+```bash
+corepack enable                 # once, gives the pinned pnpm
+nvm use                         # Node 24 from .nvmrc
+cp .env.example .env
+pnpm install
+pnpm dev                        # starts Docker (PostGIS + Redis), then API, admin and the 4 Expo dev servers
+```
+
+| Service             | URL                                   |
+| ------------------- | ------------------------------------- |
+| API                 | http://localhost:4000 (`GET /health`) |
+| Admin + partner web | http://localhost:3000                 |
+| Customer app (Expo) | port 8081                             |
+| Rider app           | port 8082                             |
+| Driver app          | port 8083                             |
+| Partner app         | port 8084                             |
+
+Other commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration` (needs PostGIS + Redis running), `pnpm check:contrast`, `pnpm build`, `pnpm infra:down`.
