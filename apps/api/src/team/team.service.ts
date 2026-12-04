@@ -5,7 +5,7 @@ import { CryptoService } from '../auth/crypto';
 import { normaliseEmail, normalisePhone } from '../auth/identity';
 import { LegalService, type LegalAcceptanceInput } from '../auth/legal.service';
 import { OtpService } from '../auth/otp.service';
-import { OWNER_ROLE_KEY, WILDCARD, assertKnownPermissions } from '../auth/permissions';
+import { OWNER_ROLE_KEY, WILDCARD, isKnownPermission } from '../auth/permissions';
 import { assertCan, can, isOwner, type Principal, type TargetScope } from '../auth/principal';
 import { ADMIN_APP, liveMemberships, SessionService } from '../auth/session.service';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
@@ -75,8 +75,7 @@ export class TeamService implements OnModuleInit, OnModuleDestroy {
     reason: string,
   ) {
     assertCan(actor, 'team.EDIT', {});
-    assertKnownPermissions(input.permissions);
-    if (input.permissions.includes(WILDCARD)) throw badRequest('VALIDATION', { fields: ['permissions'] });
+    if (input.permissions.includes(WILDCARD) || !input.permissions.every(isKnownPermission)) throw badRequest('VALIDATION', { fields: ['permissions'] });
     for (const limits of Object.values(input.moneyLimits ?? {})) {
       for (const v of Object.values(limits)) if (!/^\d+$/.test(v)) throw badRequest('VALIDATION', { fields: ['moneyLimits'] });
     }

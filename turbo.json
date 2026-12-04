@@ -55,7 +55,7 @@
         "DATABASE_URL",
         "REDIS_URL",
         "TEST_DATABASE_URL",
-        "ADMIN_DEV_TOKEN"
+        "AUTH_SECRET", "DATA_ENCRYPTION_KEY"
       ],
       "dependsOn": [
         "^build",

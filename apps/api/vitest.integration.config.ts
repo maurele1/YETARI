@@ -9,7 +9,8 @@ import { defineConfig } from 'vitest/config';
 // database (created here, migrated and seeded in global-setup, dropped at the end).
 const envFile = resolve(__dirname, '../../.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
-process.env.ADMIN_DEV_TOKEN ??= 'integration-test-token-0123456789abcdef';
+process.env.AUTH_SECRET ??= 'integration-test-secret-0123456789abcdef0123';
+process.env.DATA_ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64');
 process.env.APP_ENV = 'development';
 
 export default defineConfig(async () => {
