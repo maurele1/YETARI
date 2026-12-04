@@ -1,0 +1,197 @@
+// Yetari database schema (CLAUDE.md §11.1).
+// Spatial columns are declared as Unsupported(...) and created, together with
+// their GIST indexes, partial unique indexes and append-only triggers, in
+// hand-written SQL migrations under prisma/migrations. Spatial reads/writes go
+// through GeoRepository ($queryRaw/$executeRaw tagged templates only).
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// §3 Country / City / Zone
+// ---------------------------------------------------------------------------
+
+model Country {
+  /// ISO 3166-1 alpha-2, e.g. "CM"
+  code                  String       @id @db.Char(2)
+  nameFr                String
+  nameEn                String
+  /// ISO 4217, e.g. "XAF". Financial records always store countryCode + currency.
+  currency              String       @db.Char(3)
+  currencyDecimals      Int          @db.SmallInt
+  /// e.g. "+237"
+  callingCode           String
+  /// Regex for the national significant number, e.g. ^[26]\d{8}$
+  phoneNumberPattern    String
+  timeZone              String
+  defaultLanguage       String
+  languages             String[]
+  /// Payment methods the country can offer (each still switchable as a module, §16.52).
+  paymentMethods        String[]
+  /// Company tax registration number in this country (§16.1). Null until registered.
+  taxRegistrationNumber String?
+  /// Only enabled countries accept orders (§3, expansion gate §15).
+  enabled               Boolean      @default(false)
+  createdAt             DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime     @updatedAt @db.Timestamptz(3)
+  cities                City[]
+  taxes                 CountryTax[]
+}
+
+model City {
+  id          String   @id @default(uuid()) @db.Uuid
+  countryCode String   @db.Char(2)
+  slug        String
+  nameFr      String
+  nameEn      String
+  /// Defaults to the country's time zone when null.
+  timeZone    String?
+  enabled     Boolean  @default(false)
+  /// geography(Point, 4326) — created in SQL migration.
+  centre      Unsupported("geography(Point, 4326)")?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  country     Country  @relation(fields: [countryCode], references: [code])
+  zones       Zone[]
+
+  @@index([centre], type: Gist)
+  @@unique([countryCode, slug])
+}
+
+enum ZoneKind {
+  /// Area where the service operates (orders outside are rejected at quote time).
+  OPERATING
+  /// Pricing neighbourhood used by the ZONE_TO_ZONE price matrix (§16.16).
+  NEIGHBOURHOOD
+  /// Restricted area, e.g. no moto-taxis (§16.22).
+  RESTRICTED
+  NIGHT
+}
+
+model Zone {
+  id         String   @id @default(uuid()) @db.Uuid
+  cityId     String   @db.Uuid
+  slug       String
+  nameFr     String
+  nameEn     String
+  kind       ZoneKind @default(OPERATING)
+  enabled    Boolean  @default(false)
+  /// geography(MultiPolygon, 4326) with a GIST index — created in SQL migration.
+  area       Unsupported("geography(MultiPolygon, 4326)")
+  archivedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  city       City     @relation(fields: [cityId], references: [id])
+
+  // Unique (cityId, slug) among non-archived zones: partial unique index in SQL migration.
+  @@index([cityId])
+  @@index([area], type: Gist)
+}
+
+enum TaxAppliesTo {
+  ITEMS
+  DELIVERY_FEE
+  SERVICE_FEE
+  COMMISSION
+  SUBSCRIPTION
+}
+
+/// §16.1: never hard-code tax rates.
+model CountryTax {
+  id               String         @id @default(uuid()) @db.Uuid
+  countryCode      String         @db.Char(2)
+  /// e.g. "VAT"
+  code             String
+  rateBps          Int
+  appliesTo        TaxAppliesTo[]
+  pricesIncludeTax Boolean
+  /// false until a Cameroonian accountant confirms the rate, lines and inclusivity.
+  confirmed        Boolean        @default(false)
+  note             String?
+  effectiveFrom    DateTime       @default(now()) @db.Timestamptz(3)
+  effectiveTo      DateTime?      @db.Timestamptz(3)
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  country          Country        @relation(fields: [countryCode], references: [code])
+
+  @@index([countryCode, code])
+}
+
+// ---------------------------------------------------------------------------
+// §16.39 Rules center (module switches and feature flags are rules too, §16.52)
+// ---------------------------------------------------------------------------
+
+enum ScopeLevel {
+  PLATFORM
+  COUNTRY
+  CITY
+  ZONE
+  MERCHANT_TYPE
+  MERCHANT
+  BRANCH
+}
+
+enum RuleChangeStatus {
+  /// Waiting for a second approver (registry: requiresSecondApproval).
+  PENDING_APPROVAL
+  /// Part of the version history; effective from effectiveFrom.
+  APPROVED
+  REJECTED
+}
+
+/// One immutable version of a rule value for one stream (key + scope + time window).
+/// The newest APPROVED version whose effectiveFrom <= now is the value in force.
+/// Rows are never edited or deleted (append-only trigger, except the status
+/// of a PENDING_APPROVAL row which is decided once).
+model RuleChange {
+  id           String           @id @default(uuid()) @db.Uuid
+  key          String
+  scopeLevel   ScopeLevel
+  /// "*" for PLATFORM, ISO code for COUNTRY, ids for the others.
+  scopeId      String
+  /// Canonical time-window string ("" = applies all the time).
+  windowKey    String           @default("")
+  /// { days: [1..7], start: "HH:MM", end: "HH:MM" } in the scope's local time, or null.
+  timeWindow   Json?
+  /// The value, or null to clear this override (inherit from the parent scope).
+  value        Json?
+  version      Int
+  status       RuleChangeStatus
+  effectiveFrom DateTime        @db.Timestamptz(3)
+  reason       String
+  createdBy    String
+  decidedBy    String?
+  decidedAt    DateTime?        @db.Timestamptz(3)
+  /// Set when this version restores an earlier one (one-click rollback).
+  rollbackOfId String?          @db.Uuid
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@unique([key, scopeLevel, scopeId, windowKey, version])
+  @@index([key, status, effectiveFrom])
+}
+
+// ---------------------------------------------------------------------------
+// §16.11 Admin audit log (append-only)
+// ---------------------------------------------------------------------------
+
+model AdminAuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  reason     String
+  ip         String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([targetType, targetId, createdAt])
+  @@index([actorId, createdAt])
+}

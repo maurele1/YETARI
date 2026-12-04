@@ -1,5 +1,6 @@
 import { createApiClient } from '@yetari/api-client';
 import type { HealthResponse } from '@yetari/shared-types';
+import { Nav } from '../components/Nav';
 import { getTranslator } from './i18n';
 import { StatusPill } from './StatusPill';
 
@@ -26,31 +27,30 @@ export default async function Home() {
   ];
 
   return (
-    <main>
-      <header className="bg-brand-navy text-text-onNavy px-6 py-5">
-        <h1 className="text-heading font-bold">{t('admin.title')}</h1>
-        <p className="text-bodySmall">{t('admin.tagline')}</p>
-      </header>
-      <section className="mx-auto max-w-3xl p-6">
-        <div className="bg-surface-card shadow-card rounded-lg p-6">
-          <h2 className="text-title font-bold mb-4">{t('health.title')}</h2>
-          <table className="w-full">
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.key} className="border-border-subtle border-b last:border-0">
-                  <td className="py-3">{r.label}</td>
-                  <td className="py-3 text-right">
-                    <StatusPill
-                      kind={r.up ? 'success' : 'error'}
-                      label={r.up ? t('health.ok') : t('health.down')}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </main>
+    <>
+      <Nav active="status" />
+      <main>
+        <section className="mx-auto max-w-3xl p-6">
+          <div className="bg-surface-card shadow-card rounded-lg p-6">
+            <h1 className="text-title font-bold mb-4">{t('health.title')}</h1>
+            <table className="w-full">
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.key} className="border-border-subtle border-b last:border-0">
+                    <td className="py-3">{r.label}</td>
+                    <td className="py-3 text-right">
+                      <StatusPill
+                        kind={r.up ? 'success' : 'error'}
+                        label={r.up ? t('health.ok') : t('health.down')}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </>
   );
 }

@@ -1,15 +1,26 @@
+import { CM } from './cm';
+import type { CountrySeed } from './types';
+
+export * from './types';
+export { CM };
+
+/** All country seeds by ISO code. Only CM exists and is enabled for the pilot. */
+export const countrySeeds: Record<string, CountrySeed> = { CM };
+
 /**
- * Static country facts (not business rules — those live in the Rules
- * center, §16.39). Countries/cities/zones and their enabled flags move to
- * the database in step 1.2 (§3); this file only seeds identity facts.
+ * Static facts used before the database is available (e.g. phone input prefix).
+ * The database copy is authoritative at runtime (§3).
  */
 export interface CountryFacts {
-  code: string; // ISO 3166-1 alpha-2
+  code: string;
   currency: 'XAF' | 'XOF';
   phonePrefix: string;
   defaultLocale: 'fr' | 'en';
 }
 
-export const countries: Record<string, CountryFacts> = {
-  CM: { code: 'CM', currency: 'XAF', phonePrefix: '+237', defaultLocale: 'fr' },
-};
+export const countries: Record<string, CountryFacts> = Object.fromEntries(
+  Object.values(countrySeeds).map((c) => [
+    c.code,
+    { code: c.code, currency: c.currency, phonePrefix: c.callingCode, defaultLocale: c.defaultLanguage },
+  ]),
+);

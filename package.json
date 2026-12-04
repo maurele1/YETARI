@@ -17,7 +17,10 @@
     "check:contrast": "pnpm --filter @yetari/ui check:contrast",
     "infra:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d --wait",
     "infra:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "check:constants": "pnpm --filter @yetari/api check:constants",
+    "db:migrate": "pnpm --filter @yetari/api db:migrate",
+    "db:seed": "pnpm --filter @yetari/api db:seed"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

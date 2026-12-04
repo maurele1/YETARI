@@ -1,0 +1,157 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import type { Prisma, ZoneKind } from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+
+/** WGS84 point. Longitude first in SQL (ST_MakePoint(lng, lat)), SRID 4326 everywhere. */
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+export interface GeoJsonPolygon {
+  type: 'Polygon';
+  coordinates: number[][][];
+}
+export interface GeoJsonMultiPolygon {
+  type: 'MultiPolygon';
+  coordinates: number[][][][];
+}
+export type ZoneGeometry = GeoJsonPolygon | GeoJsonMultiPolygon;
+
+export interface ZoneRow {
+  id: string;
+  cityId: string;
+  slug: string;
+  nameFr: string;
+  nameEn: string;
+  kind: ZoneKind;
+  enabled: boolean;
+}
+
+export interface ZoneWithArea extends ZoneRow {
+  area: GeoJsonMultiPolygon;
+}
+
+export interface NewZone {
+  cityId: string;
+  slug: string;
+  nameFr: string;
+  nameEn: string;
+  kind?: ZoneKind;
+  enabled?: boolean;
+  area: ZoneGeometry;
+}
+
+type Db = PrismaService | Prisma.TransactionClient;
+
+export function assertLatLng(p: LatLng): void {
+  if (
+    !Number.isFinite(p.lat) ||
+    !Number.isFinite(p.lng) ||
+    p.lat < -90 ||
+    p.lat > 90 ||
+    p.lng < -180 ||
+    p.lng > 180
+  ) {
+    throw new BadRequestException('Invalid coordinates');
+  }
+}
+
+function assertGeometry(g: ZoneGeometry): void {
+  if (!g || (g.type !== 'Polygon' && g.type !== 'MultiPolygon') || !Array.isArray(g.coordinates)) {
+    throw new BadRequestException('Zone area must be a GeoJSON Polygon or MultiPolygon');
+  }
+}
+
+/**
+ * The only place that reads or writes spatial columns (CLAUDE.md §11.1).
+ * Every query is a parameterised tagged template ($queryRaw / $executeRaw);
+ * never build SQL by string concatenation here.
+ */
+@Injectable()
+export class GeoRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Active (non-archived) zones whose area covers the point: ST_Covers(zone.area, point). */
+  async zonesCovering(
+    point: LatLng,
+    opts: { cityId?: string; kinds?: ZoneKind[]; enabledOnly?: boolean } = {},
+    db: Db = this.prisma,
+  ): Promise<ZoneRow[]> {
+    assertLatLng(point);
+    const kinds = opts.kinds ?? null;
+    return db.$queryRaw<ZoneRow[]>`
+      SELECT "id", "cityId", "slug", "nameFr", "nameEn", "kind", "enabled"
+      FROM "Zone"
+      WHERE "archivedAt" IS NULL
+        AND ST_Covers("area", ST_SetSRID(ST_MakePoint(${point.lng}, ${point.lat}), 4326)::geography)
+        AND (${opts.cityId ?? null}::uuid IS NULL OR "cityId" = ${opts.cityId ?? null}::uuid)
+        AND (${kinds}::text[] IS NULL OR "kind"::text = ANY(${kinds}::text[]))
+        AND (${opts.enabledOnly ?? false} = false OR "enabled" = true)
+      ORDER BY ST_Area("area") ASC, "slug" ASC`;
+  }
+
+  /** Smallest operating zone covering the point, or null when the point is out of zone. */
+  async operatingZoneAt(point: LatLng, cityId?: string, db: Db = this.prisma): Promise<ZoneRow | null> {
+    const zones = await this.zonesCovering(point, { cityId, kinds: ['OPERATING'], enabledOnly: true }, db);
+    return zones[0] ?? null;
+  }
+
+  async createZone(input: NewZone, db: Db = this.prisma): Promise<ZoneRow> {
+    assertGeometry(input.area);
+    const geojson = JSON.stringify(input.area);
+    const rows = await db.$queryRaw<ZoneRow[]>`
+      INSERT INTO "Zone" ("id", "cityId", "slug", "nameFr", "nameEn", "kind", "enabled", "area", "updatedAt")
+      VALUES (
+        gen_random_uuid(), ${input.cityId}::uuid, ${input.slug}, ${input.nameFr}, ${input.nameEn},
+        ${input.kind ?? 'OPERATING'}::"ZoneKind", ${input.enabled ?? false},
+        ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(${geojson}), 4326))::geography,
+        now()
+      )
+      RETURNING "id", "cityId", "slug", "nameFr", "nameEn", "kind", "enabled"`;
+    const row = rows[0];
+    if (!row) throw new Error('Zone insert returned no row');
+    return row;
+  }
+
+  /** Replaces a zone's polygon (map tools, §16.22). */
+  async updateZoneArea(zoneId: string, area: ZoneGeometry, db: Db = this.prisma): Promise<void> {
+    assertGeometry(area);
+    const geojson = JSON.stringify(area);
+    await db.$executeRaw`
+      UPDATE "Zone"
+      SET "area" = ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(${geojson}), 4326))::geography, "updatedAt" = now()
+      WHERE "id" = ${zoneId}::uuid`;
+  }
+
+  async listZones(cityId: string, db: Db = this.prisma): Promise<ZoneWithArea[]> {
+    const rows = await db.$queryRaw<Array<ZoneRow & { area: string }>>`
+      SELECT "id", "cityId", "slug", "nameFr", "nameEn", "kind", "enabled",
+             ST_AsGeoJSON("area", 6) AS "area"
+      FROM "Zone"
+      WHERE "cityId" = ${cityId}::uuid AND "archivedAt" IS NULL
+      ORDER BY "slug"`;
+    return rows.map((r) => ({ ...r, area: JSON.parse(r.area) as GeoJsonMultiPolygon }));
+  }
+
+  async setCityCentre(cityId: string, centre: LatLng, db: Db = this.prisma): Promise<void> {
+    assertLatLng(centre);
+    await db.$executeRaw`
+      UPDATE "City"
+      SET "centre" = ST_SetSRID(ST_MakePoint(${centre.lng}, ${centre.lat}), 4326)::geography, "updatedAt" = now()
+      WHERE "id" = ${cityId}::uuid`;
+  }
+
+  /** Geodesic distance in metres between two points (ST_Distance on geography). */
+  async distanceMeters(a: LatLng, b: LatLng, db: Db = this.prisma): Promise<number> {
+    assertLatLng(a);
+    assertLatLng(b);
+    const rows = await db.$queryRaw<Array<{ d: number }>>`
+      SELECT ST_Distance(
+        ST_SetSRID(ST_MakePoint(${a.lng}, ${a.lat}), 4326)::geography,
+        ST_SetSRID(ST_MakePoint(${b.lng}, ${b.lat}), 4326)::geography
+      )::float8 AS "d"`;
+    return rows[0]?.d ?? Number.NaN;
+  }
+}
+
