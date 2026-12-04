@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/.expo/**',
       '**/next-env.d.ts',
       '**/expo-env.d.ts',
+      '**/src/generated/**',
     ],
   },
   js.configs.recommended,

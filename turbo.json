@@ -1,33 +1,75 @@
 {
   "$schema": "https://turborepo.com/schema.json",
   "concurrency": "20",
-  "globalDependencies": [".nvmrc", "tsconfig.base.json"],
-  "globalEnv": ["APP_ENV", "NODE_ENV"],
+  "globalDependencies": [
+    ".nvmrc",
+    "tsconfig.base.json"
+  ],
+  "globalEnv": [
+    "APP_ENV",
+    "DATABASE_URL",
+    "NODE_ENV"
+  ],
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "dependsOn": [
+        "^build",
+        "db:generate"
+      ],
+      "outputs": [
+        "dist/**",
+        ".next/**",
+        "!.next/cache/**"
+      ]
     },
     "dev": {
       "cache": false,
       "persistent": true,
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build",
+        "db:generate"
+      ]
     },
     "lint": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build",
+        "db:generate"
+      ]
     },
     "typecheck": {
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build",
+        "db:generate"
+      ]
     },
     "test": {
       "outputs": [],
-      "dependsOn": ["^build"]
+      "dependsOn": [
+        "^build",
+        "db:generate"
+      ]
     },
     "test:integration": {
       "cache": false,
-      "env": ["DATABASE_URL", "REDIS_URL"],
-      "dependsOn": ["^build"]
+      "env": [
+        "DATABASE_URL",
+        "REDIS_URL",
+        "TEST_DATABASE_URL",
+        "ADMIN_DEV_TOKEN"
+      ],
+      "dependsOn": [
+        "^build",
+        "db:generate"
+      ]
     },
-    "check:contrast": {}
+    "check:contrast": {},
+    "db:generate": {
+      "outputs": [
+        "src/generated/**"
+      ],
+      "inputs": [
+        "prisma/schema.prisma"
+      ]
+    }
   }
 }
