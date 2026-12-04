@@ -56,7 +56,7 @@ export default async function RuleDetailPage({
         <Nav active="rules" />
         <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
           {back}
-          <ApiError message={`${t('admin.error.api')} ${res.message ?? ''}`} />
+          <ApiError message={res.message ?? t('errors.generic')} />
         </main>
       </>
     );

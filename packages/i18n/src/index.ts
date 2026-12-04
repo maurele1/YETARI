@@ -112,3 +112,8 @@ export function canEnableLanguage(code: string): boolean {
   const info = languages.find((l) => l.code === code);
   return Boolean(info && info.status === 'ready' && info.reviewed && !info.rtl && completeness(code) === 1);
 }
+
+/** Whether `key` exists in the reference catalogue (e.g. to translate an API error code). */
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.prototype.hasOwnProperty.call(fr, key);
+}

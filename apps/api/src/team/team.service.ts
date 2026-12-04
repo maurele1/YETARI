@@ -103,6 +103,19 @@ export class TeamService implements OnModuleInit, OnModuleDestroy {
 
   // ───────── Scope helpers ─────────
 
+  /** Readable name of a grant's scope (country or city), for invitations and the Team page. */
+  async scopeName(g: Pick<Grant, 'scopeType' | 'scopeId'>): Promise<{ fr: string; en: string } | null> {
+    if (g.scopeType === 'COUNTRY') {
+      const c = await this.prisma.country.findUnique({ where: { code: g.scopeId } });
+      return c ? { fr: c.nameFr, en: c.nameEn } : null;
+    }
+    if (g.scopeType === 'CITY' && /^[0-9a-f-]{36}$/i.test(g.scopeId)) {
+      const c = await this.prisma.city.findUnique({ where: { id: g.scopeId } });
+      return c ? { fr: c.nameFr, en: c.nameEn } : null;
+    }
+    return null;
+  }
+
   private async targetOf(g: Pick<Grant, 'scopeType' | 'scopeId'>, tx: Tx | PrismaService = this.prisma): Promise<TargetScope> {
     if (g.scopeType === 'PLATFORM') return {};
     if (g.scopeType === 'COUNTRY') {
@@ -279,10 +292,12 @@ export class TeamService implements OnModuleInit, OnModuleDestroy {
       destination: mask(invite.email ?? invite.phoneE164 ?? ''),
       channel: invite.email ? 'EMAIL' : 'SMS',
       language: invite.language,
-      positions: grants.map((g) => {
-        const r = roles.find((x) => x.id === g.staffRoleId);
-        return { nameFr: r?.nameFr ?? '', nameEn: r?.nameEn ?? '', scopeType: g.scopeType, scopeId: g.scopeId };
-      }),
+      positions: await Promise.all(
+        grants.map(async (g) => {
+          const r = roles.find((x) => x.id === g.staffRoleId);
+          return { nameFr: r?.nameFr ?? '', nameEn: r?.nameEn ?? '', scopeType: g.scopeType, scopeId: g.scopeId, scope: await this.scopeName(g) };
+        }),
+      ),
       accessEndsAt: invite.accessEndsAt,
       expiresAt: invite.expiresAt,
       legal: (await this.legal.currentTexts(this.legal.requiredKinds(true))).map((d) => ({ kind: d.kind, version: d.version, titleFr: d.titleFr, titleEn: d.titleEn, bodyFr: d.bodyFr, bodyEn: d.bodyEn })),

@@ -56,7 +56,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Promis
           }}
         />
         {!registry.ok || !resolved.ok ? (
-          <ApiError message={`${t('admin.error.api')} ${resolved.message ?? ''}`} />
+          <ApiError message={resolved.message ?? t('errors.generic')} />
         ) : null}
 
         <section className="bg-surface-card shadow-card rounded-lg p-4">
