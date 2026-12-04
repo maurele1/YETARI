@@ -515,3 +515,488 @@ model LegalAcceptance {
 
   @@unique([userId, documentId])
 }
+
+// ───────────────────────── Catalogue (§16.3, §16.15 basics) ─────────────────────────
+
+enum MerchantType {
+  RESTAURANT
+  GROCERY
+  SHOP
+  PHARMACY
+}
+
+enum MerchantStatus {
+  /// Created, not yet verified: its stores never appear to customers (§16.29).
+  PENDING
+  APPROVED
+  SUSPENDED
+}
+
+/// The business (§16.15). Payables are per merchant; stock and orders are per store.
+model Merchant {
+  id          String         @id @default(uuid()) @db.Uuid
+  countryCode String         @db.Char(2)
+  legalName   String
+  displayName String
+  type        MerchantType
+  status      MerchantStatus @default(PENDING)
+  taxId       String?
+  approvedAt  DateTime?      @db.Timestamptz(3)
+  createdBy   String?
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
+  stores      Store[]
+
+  @@index([countryCode, status])
+}
+
+enum StoreStatus {
+  OPEN
+  /// Accepting orders with extra preparation minutes.
+  BUSY
+  /// Temporarily not accepting orders.
+  PAUSED
+  CLOSED
+}
+
+/// A physical location/branch with its own address, zone, hours, status and catalogue.
+model Store {
+  id                String                                 @id @default(uuid()) @db.Uuid
+  merchantId        String                                 @db.Uuid
+  cityId            String                                 @db.Uuid
+  /// Operating zone covering the store's pin (resolved on save).
+  zoneId            String?                                @db.Uuid
+  name              String
+  descriptionFr     String?
+  descriptionEn     String?
+  /// Browsing category key from config (e.g. restaurants, mode).
+  category          String
+  status            StoreStatus                            @default(CLOSED)
+  /// Extra minutes while BUSY (set by the merchant).
+  busyExtraMinutes  Int                                    @default(0)
+  avgPrepMinutes    Int
+  /// Store-owned minimum basket (merchant setting, §16.15); null = none.
+  minimumOrderMinor BigInt?
+  currency          String                                 @db.Char(3)
+  deliveryEnabled   Boolean                                @default(true)
+  pickupEnabled     Boolean                                @default(false)
+  addressText       String
+  landmark          String
+  quartier          String
+  phoneE164         String
+  /// geography(Point, 4326), written by GeoRepository in the same transaction as the row.
+  location          Unsupported("geography(Point, 4326)")?
+  /// Consecutive orders missed (acceptance timeout); reset on acceptance (§16.3).
+  missedInARow      Int                                    @default(0)
+  autoPausedAt      DateTime?                              @db.Timestamptz(3)
+  archivedAt        DateTime?                              @db.Timestamptz(3)
+  createdAt         DateTime                               @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                               @updatedAt @db.Timestamptz(3)
+  merchant          Merchant                               @relation(fields: [merchantId], references: [id])
+  hours             StoreHours[]
+  exceptions        StoreException[]
+  products          Product[]
+
+  @@index([cityId, status])
+  @@index([merchantId])
+  @@index([location], type: Gist)
+}
+
+/// Weekly opening hours in the store's local time. Several rows per day allowed; closes < opens = overnight.
+model StoreHours {
+  id      String @id @default(uuid()) @db.Uuid
+  storeId String @db.Uuid
+  /// ISO weekday 1 (Monday) … 7 (Sunday)
+  weekday Int    @db.SmallInt
+  opens   String
+  closes  String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, weekday])
+}
+
+/// Holiday or exceptional hours for one local date. closed = true closes the whole day.
+model StoreException {
+  id      String  @id @default(uuid()) @db.Uuid
+  storeId String  @db.Uuid
+  /// Local date "YYYY-MM-DD"
+  date    String
+  closed  Boolean @default(true)
+  opens   String?
+  closes  String?
+  note    String?
+  store   Store   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([storeId, date])
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum SizeClass {
+  SMALL
+  MEDIUM
+  LARGE
+  BULKY
+}
+
+model Product {
+  id                   String          @id @default(uuid()) @db.Uuid
+  storeId              String          @db.Uuid
+  nameFr               String
+  nameEn               String
+  descriptionFr        String?
+  descriptionEn        String?
+  category             String?
+  status               ProductStatus   @default(DRAFT)
+  priceMinor           BigInt
+  currency             String          @db.Char(3)
+  inStock              Boolean         @default(true)
+  sizeClass            SizeClass       @default(SMALL)
+  weightGrams          Int?
+  ageRestricted        Boolean         @default(false)
+  prescriptionRequired Boolean         @default(false)
+  prepMinutes          Int?
+  position             Int             @default(0)
+  /// Bumped on every change, so a quote can detect a changed price/availability.
+  version              Int             @default(1)
+  createdAt            DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @db.Timestamptz(3)
+  store                Store           @relation(fields: [storeId], references: [id])
+  modifierGroups       ModifierGroup[]
+
+  @@index([storeId, status])
+}
+
+/// e.g. Size (required, exactly 1), Sauce (optional, max 2) (§16.3).
+model ModifierGroup {
+  id        String     @id @default(uuid()) @db.Uuid
+  productId String     @db.Uuid
+  nameFr    String
+  nameEn    String
+  minSelect Int        @default(0)
+  maxSelect Int        @default(1)
+  position  Int        @default(0)
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  modifiers Modifier[]
+
+  @@index([productId])
+}
+
+model Modifier {
+  id              String        @id @default(uuid()) @db.Uuid
+  groupId         String        @db.Uuid
+  nameFr          String
+  nameEn          String
+  priceDeltaMinor BigInt        @default(0)
+  inStock         Boolean       @default(true)
+  position        Int           @default(0)
+  group           ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+}
+
+// ───────────────────────── Addresses (§12.1) ─────────────────────────
+
+enum PinSource {
+  GPS
+  /// Dragged on the map / searched / picked from a quartier because GPS was denied or inaccurate.
+  MANUAL
+}
+
+/// A saved customer address: pin + landmark + quartier + reachable contact.
+model Address {
+  id             String                                 @id @default(uuid()) @db.Uuid
+  userId         String                                 @db.Uuid
+  label          String?
+  /// geography(Point, 4326), written by GeoRepository in the same transaction as the row.
+  location       Unsupported("geography(Point, 4326)")?
+  pinSource      PinSource
+  accuracyMeters Int?
+  landmark       String
+  quartier       String
+  details        String?
+  contactName    String
+  contactPhone   String
+  cityId         String?                                @db.Uuid
+  archivedAt     DateTime?                              @db.Timestamptz(3)
+  createdAt      DateTime                               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                               @updatedAt @db.Timestamptz(3)
+
+  @@index([userId, archivedAt])
+}
+
+// ───────────────────────── Pricing center (§16.38, §16.16) ─────────────────────────
+
+/// One immutable version of a price for one stream (type + scope + service + time window).
+/// Same governance as RuleChange: append-only, a pending change is decided once.
+model PriceChange {
+  id            String           @id @default(uuid()) @db.Uuid
+  /// Price type key from the price registry, e.g. "delivery.distanceFee".
+  priceType     String
+  scopeLevel    ScopeLevel
+  /// ISO code (COUNTRY), ids (CITY, ZONE, MERCHANT, BRANCH), "CM:RESTAURANT" (MERCHANT_TYPE).
+  scopeId       String
+  /// Service / class the price applies to, "*" = every service of the type.
+  service       String           @default("*")
+  windowKey     String           @default("")
+  timeWindow    Json?
+  /// Structured value (see the price registry), amounts as strings in minor units; null clears the override.
+  value         Json?
+  currency      String           @db.Char(3)
+  version       Int
+  status        RuleChangeStatus
+  effectiveFrom DateTime         @db.Timestamptz(3)
+  /// Optional end (e.g. a rain surcharge switched on until 22:00).
+  effectiveTo   DateTime?        @db.Timestamptz(3)
+  reason        String
+  createdBy     String
+  decidedBy     String?
+  decidedAt     DateTime?        @db.Timestamptz(3)
+  rollbackOfId  String?          @db.Uuid
+  /// The admin confirmed a value outside the guard range.
+  guardOverride Boolean          @default(false)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@unique([priceType, scopeLevel, scopeId, service, windowKey, version])
+  @@index([priceType, status, effectiveFrom])
+}
+
+/// One full version of a neighbourhood price matrix for a city × service (§16.16). Copy-on-write.
+model PriceMatrixVersion {
+  id            String            @id @default(uuid()) @db.Uuid
+  cityId        String            @db.Uuid
+  service       String
+  currency      String            @db.Char(3)
+  version       Int
+  status        RuleChangeStatus
+  effectiveFrom DateTime          @db.Timestamptz(3)
+  effectiveTo   DateTime?         @db.Timestamptz(3)
+  reason        String
+  createdBy     String
+  decidedBy     String?
+  decidedAt     DateTime?         @db.Timestamptz(3)
+  rollbackOfId  String?           @db.Uuid
+  createdAt     DateTime          @default(now()) @db.Timestamptz(3)
+  cells         PriceMatrixCell[]
+
+  @@unique([cityId, service, version])
+}
+
+/// Directed price origin → destination; when B → A is missing, A → B applies both ways.
+model PriceMatrixCell {
+  id                String             @id @default(uuid()) @db.Uuid
+  versionId         String             @db.Uuid
+  originZoneId      String             @db.Uuid
+  destinationZoneId String             @db.Uuid
+  amountMinor       BigInt
+  version           PriceMatrixVersion @relation(fields: [versionId], references: [id])
+
+  @@unique([versionId, originZoneId, destinationZoneId])
+}
+
+// ───────────────────────── Quotes and orders (§5, §6, §16.7) ─────────────────────────
+
+enum OrderType {
+  FOOD
+  GROCERY
+  SHOP
+  PHARMACY
+  PARCEL
+}
+
+enum FulfilmentMethod {
+  DELIVERY
+  PICKUP
+  DINE_IN
+}
+
+enum FulfilmentStatus {
+  CREATED
+  PLACED
+  MERCHANT_ACCEPTED
+  PREPARING
+  READY_FOR_PICKUP
+  PICKED_UP
+  DELIVERED
+  COLLECTED
+  CANCELLED
+  FAILED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  REFUND_PENDING
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum AssignmentStatus {
+  UNASSIGNED
+  OFFERED
+  ASSIGNED
+  EXPIRED
+  RELEASED
+}
+
+enum PrescriptionStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum OrderMachine {
+  FULFILMENT
+  PAYMENT
+  ASSIGNMENT
+  PRESCRIPTION
+}
+
+/// A priced offer the customer approves (§16.7). Immutable once created; used by at most one order.
+model Quote {
+  id               String           @id @default(uuid()) @db.Uuid
+  customerId       String           @db.Uuid
+  countryCode      String           @db.Char(2)
+  cityId           String           @db.Uuid
+  currency         String           @db.Char(3)
+  type             OrderType
+  fulfilmentMethod FulfilmentMethod
+  storeId          String?          @db.Uuid
+  /// The request that produced this quote (to re-quote when it expires or changes).
+  request          Json
+  /// Snapshots: { pickup, dropoff } addresses, items with options and prices.
+  pickup           Json?
+  dropoff          Json?
+  items            Json
+  /// Itemised lines: items subtotal, fees, surcharges, taxes, tip, total.
+  lines            Json
+  subtotalMinor    BigInt
+  totalMinor       BigInt
+  tipMinor         BigInt           @default(0)
+  distanceMeters   Int?
+  /// { provider, mode, durationSeconds, fallback }
+  routing          Json?
+  /// Which price rules/versions/mode/matrix produced each fee (§16.38 never retroactive).
+  pricing          Json
+  parcel           Json?
+  ageRestricted    Boolean          @default(false)
+  pickupZoneId     String?          @db.Uuid
+  dropoffZoneId    String?          @db.Uuid
+  expiresAt        DateTime         @db.Timestamptz(3)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+  order            Order?
+
+  @@index([customerId, createdAt])
+}
+
+model Order {
+  id                          String             @id @default(uuid()) @db.Uuid
+  /// Human-readable number, e.g. YT-4K7Q2.
+  number                      String             @unique
+  quoteId                     String             @unique @db.Uuid
+  customerId                  String             @db.Uuid
+  countryCode                 String             @db.Char(2)
+  cityId                      String             @db.Uuid
+  currency                    String             @db.Char(3)
+  type                        OrderType
+  fulfilmentMethod            FulfilmentMethod
+  scheduledFor                DateTime?          @db.Timestamptz(3)
+  merchantId                  String?            @db.Uuid
+  storeId                     String?            @db.Uuid
+  fulfilmentStatus            FulfilmentStatus   @default(CREATED)
+  paymentStatus               PaymentStatus      @default(UNPAID)
+  assignmentStatus            AssignmentStatus   @default(UNASSIGNED)
+  prescriptionStatus          PrescriptionStatus @default(NOT_REQUIRED)
+  availabilityConfirmed       Boolean            @default(false)
+  /// Customer confirmation pending on a ChangeRequest (§16.15) blocks acceptance and dispatch.
+  pendingCustomerConfirmation Boolean            @default(false)
+  paymentMethod               String
+  assignedRiderId             String?            @db.Uuid
+  /// Immutable snapshots (§2A.6): addresses, lines, pricing provenance.
+  pickupSnapshot              Json?
+  dropoffSnapshot             Json?
+  lines                       Json
+  pricing                     Json
+  parcel                      Json?
+  subtotalMinor               BigInt
+  totalMinor                  BigInt
+  tipMinor                    BigInt             @default(0)
+  pickupZoneId                String?            @db.Uuid
+  dropoffZoneId               String?            @db.Uuid
+  /// Age-restricted items: ID check needed at handover (§16.48).
+  ageCheckRequired            Boolean            @default(false)
+  ageCheckedAt                DateTime?          @db.Timestamptz(3)
+  ageCheckedBy                String?            @db.Uuid
+  /// Handover proof (delivery/pickup code or support override) recorded by step 1.7.
+  handoverVerifiedAt          DateTime?          @db.Timestamptz(3)
+  /// Entity version for resync after reconnect (§12.4); bumped on every change.
+  version                     Int                @default(1)
+  createdAt                   DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt                   DateTime           @updatedAt @db.Timestamptz(3)
+  quote                       Quote              @relation(fields: [quoteId], references: [id])
+  items                       OrderItem[]
+  events                      OrderEvent[]
+
+  @@index([customerId, createdAt])
+  @@index([storeId, fulfilmentStatus])
+  @@index([cityId, fulfilmentStatus])
+}
+
+/// Immutable item snapshot (§16.3): names, options and prices at order time.
+model OrderItem {
+  id             String  @id @default(uuid()) @db.Uuid
+  orderId        String  @db.Uuid
+  productId      String? @db.Uuid
+  nameFr         String
+  nameEn         String
+  quantity       Int
+  unitPriceMinor BigInt
+  /// [{ groupFr, groupEn, nameFr, nameEn, priceDeltaMinor }]
+  options        Json
+  lineTotalMinor BigInt
+  ageRestricted  Boolean @default(false)
+  order          Order   @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+}
+
+/// Append-only audit of every state-machine transition (§5.6).
+model OrderEvent {
+  id        String       @id @default(uuid()) @db.Uuid
+  orderId   String       @db.Uuid
+  machine   OrderMachine
+  actorType String
+  actorId   String?
+  fromState String
+  toState   String
+  reason    String?
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  order     Order        @relation(fields: [orderId], references: [id])
+
+  @@index([orderId, createdAt])
+}
+
+/// Idempotency-Key records (§6): same key + same payload → same response; different payload → 409.
+model IdempotencyRecord {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// "<userId>:<operation>"
+  scope          String
+  key            String
+  requestHash    String
+  /// null while the first request is still running.
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt      DateTime @db.Timestamptz(3)
+
+  @@unique([scope, key])
+  @@index([expiresAt])
+}

@@ -35,6 +35,15 @@ export const serverEnvSchema = z.object({
   SMS_PROVIDER: z.enum(['mock']).default('mock'),
   WHATSAPP_PROVIDER: z.enum(['mock']).default('mock'),
   EMAIL_PROVIDER: z.enum(['mock']).default('mock'),
+  /**
+   * Road routing (§12.2). `mock` = deterministic test routes (refused in production);
+   * `osrm` = a self-hosted OSRM server at MAPS_OSRM_URL; `none` = always the flagged
+   * straight-line fallback.
+   */
+  MAPS_PROVIDER: z.enum(['mock', 'osrm', 'none']).default('mock'),
+  MAPS_OSRM_URL: z.string().url().optional(),
+  /** Vehicle modes the OSRM server has profiles for, e.g. "CAR,MOTO". Others fall back to CAR. */
+  MAPS_OSRM_MODES: z.string().default('CAR'),
   /** Number of reverse proxies in front of the API, so the client IP used for limits is correct. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });
@@ -55,6 +64,12 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
     [parsed.data.SMS_PROVIDER, parsed.data.WHATSAPP_PROVIDER, parsed.data.EMAIL_PROVIDER].includes('mock')
   ) {
     throw new Error('Mock message providers cannot run in production');
+  }
+  if (parsed.data.APP_ENV === 'production' && parsed.data.MAPS_PROVIDER === 'mock') {
+    throw new Error('The mock maps provider cannot run in production');
+  }
+  if (parsed.data.MAPS_PROVIDER === 'osrm' && !parsed.data.MAPS_OSRM_URL) {
+    throw new Error('MAPS_PROVIDER=osrm requires MAPS_OSRM_URL');
   }
   return parsed.data;
 }
