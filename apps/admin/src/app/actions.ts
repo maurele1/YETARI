@@ -1,0 +1,121 @@
+'use server';
+
+import { cookies } from 'next/headers';
+import { revalidatePath } from 'next/cache';
+import { ACTOR_COOKIE, adminApi } from '../lib/api';
+import type { RuleChange } from '../lib/types';
+
+export interface ActionState {
+  ok: boolean | null;
+  message?: string;
+  pending?: boolean;
+  affected?: string[];
+}
+
+const ACTOR = /^[a-zA-Z0-9._@-]{2,64}$/;
+
+export async function setActor(formData: FormData): Promise<void> {
+  const actor = String(formData.get('actor') ?? '').trim();
+  if (!ACTOR.test(actor)) return;
+  (await cookies()).set(ACTOR_COOKIE, actor, { httpOnly: true, sameSite: 'strict', path: '/' });
+  revalidatePath('/', 'layout');
+}
+
+/** Builds the typed value from the form, based on the rule type. */
+function parseValue(type: string, raw: FormData): unknown {
+  if (raw.get('clear') === 'on') return null;
+  const v = String(raw.get('value') ?? '').trim();
+  switch (type) {
+    case 'integer':
+    case 'duration':
+    case 'percentage':
+      return v === '' ? undefined : Number(v);
+    case 'boolean':
+      return v === 'true';
+    case 'list':
+      return v
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+    case 'money':
+      return { amountMinor: v };
+    case 'notice':
+      return {
+        messageFr: String(raw.get('messageFr') ?? ''),
+        messageEn: String(raw.get('messageEn') ?? ''),
+        expectedEndAt: String(raw.get('expectedEndAt') ?? '')
+          ? new Date(String(raw.get('expectedEndAt'))).toISOString()
+          : null,
+      };
+    default:
+      return v;
+  }
+}
+
+function parseWindow(raw: FormData) {
+  if (raw.get('useWindow') !== 'on') return null;
+  return {
+    days: raw.getAll('days').map((d) => Number(d)),
+    start: String(raw.get('start') ?? ''),
+    end: String(raw.get('end') ?? ''),
+  };
+}
+
+export async function changeRule(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const key = String(formData.get('key'));
+  const effective = String(formData.get('effectiveFrom') ?? '');
+  const res = await adminApi<RuleChange>(`/v1/admin/rules/${encodeURIComponent(key)}/changes`, {
+    method: 'POST',
+    body: {
+      scopeLevel: formData.get('scopeLevel'),
+      scopeId: formData.get('scopeId'),
+      value: parseValue(String(formData.get('type')), formData),
+      timeWindow: parseWindow(formData),
+      effectiveFrom: effective ? new Date(effective).toISOString() : undefined,
+      reason: formData.get('reason'),
+    },
+  });
+  revalidatePath(`/rules/${key}`);
+  return res.ok
+    ? { ok: true, pending: res.data.status === 'PENDING_APPROVAL' }
+    : { ok: false, message: res.message ?? `HTTP ${res.status}` };
+}
+
+export async function decideChange(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const id = String(formData.get('id'));
+  const decision = String(formData.get('decision')) === 'reject' ? 'reject' : 'approve';
+  const res = await adminApi(`/v1/admin/rules/changes/${id}/${decision}`, {
+    method: 'POST',
+    body: { reason: formData.get('reason') },
+  });
+  revalidatePath('/rules', 'layout');
+  return res.ok ? { ok: true } : { ok: false, message: res.message ?? `HTTP ${res.status}` };
+}
+
+export async function rollbackChange(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const id = String(formData.get('id'));
+  const res = await adminApi(`/v1/admin/rules/changes/${id}/rollback`, {
+    method: 'POST',
+    body: { reason: formData.get('reason') },
+  });
+  revalidatePath('/rules', 'layout');
+  return res.ok ? { ok: true } : { ok: false, message: res.message ?? `HTTP ${res.status}` };
+}
+
+export async function setModule(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const id = String(formData.get('id'));
+  const state = String(formData.get('state'));
+  const res = await adminApi<{ affectedDependents: string[] }>(`/v1/admin/modules/${id}`, {
+    method: 'POST',
+    body: {
+      scopeLevel: formData.get('scopeLevel'),
+      scopeId: formData.get('scopeId'),
+      state: state === 'INHERIT' ? null : state,
+      reason: formData.get('reason'),
+    },
+  });
+  revalidatePath('/modules');
+  return res.ok
+    ? { ok: true, affected: res.data.affectedDependents }
+    : { ok: false, message: res.message ?? `HTTP ${res.status}` };
+}
