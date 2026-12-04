@@ -8,11 +8,11 @@ import { GeoRepository, type GeoJsonPolygon } from '../../../src/geo/geo.reposit
 export async function bootApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication();
+  // Each test client gets its own address so per-IP code limits do not leak between tests.
+  (app as unknown as { set: (k: string, v: unknown) => void }).set('trust proxy', true);
   await app.init();
   return app;
 }
-
-export const ADMIN_TOKEN = () => process.env.ADMIN_DEV_TOKEN as string;
 
 /** Square polygon of `halfSideDeg` around a point (test data only). */
 export function square(lng: number, lat: number, halfSideDeg: number): GeoJsonPolygon {

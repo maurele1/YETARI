@@ -78,7 +78,7 @@ export type AppGate =
 export function appGate(
   snapshot: SwitchesSnapshot | null,
   app: AppName,
-  locale: 'fr' | 'en',
+  locale: string,
 ): AppGate {
   const entry = snapshot?.apps[app];
   if (!entry || entry.available) return { kind: 'open' };
@@ -86,7 +86,8 @@ export function appGate(
   if (!notice) return { kind: 'unavailable' };
   return {
     kind: 'maintenance',
-    message: locale === 'fr' ? notice.messageFr : notice.messageEn,
+    // Notices are written in French and English; other languages fall back to French (the default).
+    message: locale === 'en' ? notice.messageEn : notice.messageFr,
     expectedEndAt: notice.expectedEndAt,
   };
 }
@@ -96,3 +97,4 @@ export function moduleAvailable(snapshot: SwitchesSnapshot | null, moduleId: str
   return snapshot?.modules[moduleId]?.available ?? false;
 }
 export type { AppName, MaintenanceNotice, SwitchesSnapshot } from '@yetari/shared-types';
+export * from './auth';

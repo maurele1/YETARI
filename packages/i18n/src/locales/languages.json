@@ -1,0 +1,10 @@
+{
+  "$comment": "Languages known to Yetari (§12.8). Adding one = add <code>.json next to this file, list it here as 'prepared', run `pnpm --filter @yetari/i18n gen`. It becomes 'ready' only when 100 % translated and professionally reviewed; then admins can enable it per country. No code change.",
+  "defaultLanguage": "fr",
+  "languages": [
+    { "code": "fr", "name": "Français", "status": "ready", "reviewed": true, "rtl": false },
+    { "code": "en", "name": "English", "status": "ready", "reviewed": true, "rtl": false },
+    { "code": "pt", "name": "Português", "status": "prepared", "reviewed": false, "rtl": false },
+    { "code": "es", "name": "Español", "status": "prepared", "reviewed": false, "rtl": false }
+  ]
+}

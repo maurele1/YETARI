@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isKnownPermission } from '../../src/auth/permissions';
 import { LOCKED_PROTECTIONS, SECURITY_FLOORS } from '../../src/rules/locked-protections';
 import {
   APP_MODULES,
@@ -25,7 +26,7 @@ describe('rule registry (§16.39)', () => {
     expect(rule.label.en.trim()).not.toBe('');
     expect(rule.description.fr.trim()).not.toBe('');
     expect(rule.description.en.trim()).not.toBe('');
-    expect(rule.permission).toMatch(/^[a-z]+(\.[a-zA-Z]+)+$/);
+    expect(isKnownPermission(rule.permission)).toBe(true);
     expect(() => validateRuleValue(rule, rule.default)).not.toThrow();
     if ('min' in rule && 'max' in rule) expect(rule.min).toBeLessThanOrEqual(rule.max);
   });

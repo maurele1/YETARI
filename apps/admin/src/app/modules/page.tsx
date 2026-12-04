@@ -49,7 +49,7 @@ export default async function ModulesPage({
             apply: t('admin.scope.apply'),
           }}
         />
-        {!res.ok ? <ApiError message={`${t('admin.error.api')} ${res.message ?? ''}`} /> : null}
+        {!res.ok ? <ApiError message={res.message ?? t('errors.generic')} /> : null}
         {res.ok ? (
           <section className="bg-surface-card shadow-card overflow-x-auto rounded-lg p-4">
             <table className="w-full text-bodySmall">

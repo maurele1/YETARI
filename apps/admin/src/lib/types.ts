@@ -106,3 +106,58 @@ export interface ModuleRow {
     source: RuleSource;
   };
 }
+
+export interface StaffRole {
+  id: string;
+  key: string;
+  nameFr: string;
+  nameEn: string;
+  permissions: string[];
+  moneyLimits: Record<string, Record<string, string>>;
+  requiresOwnerConfirmation: boolean;
+  isTemplate: boolean;
+}
+export interface MemberGrant {
+  membershipId: string;
+  staffRoleId?: string | null;
+  position?: string;
+  nameFr?: string;
+  nameEn?: string;
+  scopeType: string;
+  scopeId: string;
+  endsAt: string | null;
+  status: string;
+}
+export interface TeamMember {
+  userId: string;
+  displayName: string | null;
+  contact: string;
+  status: string;
+  grants: MemberGrant[];
+  lastSignInAt: string | null;
+  unused?: boolean;
+}
+export interface TeamInvite {
+  id: string;
+  displayName: string;
+  destination: string;
+  grants: { staffRoleId: string; scopeType: string; scopeId: string }[];
+  accessEndsAt: string | null;
+  status: string;
+  invitedBy: string;
+  expiresAt: string;
+  createdAt: string;
+}
+export interface AccessChange {
+  id: string;
+  targetUserId: string;
+  requestedBy: string;
+  reason: string;
+  createdAt: string;
+  payload: { grants: { staffRoleId: string; scopeType: string; scopeId: string }[]; accessEndsAt: string | null };
+}
+export interface PermissionGroup {
+  module: string;
+  actions: string[];
+  label: I18nText;
+}

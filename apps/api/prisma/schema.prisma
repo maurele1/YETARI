@@ -46,23 +46,23 @@ model Country {
 }
 
 model City {
-  id          String   @id @default(uuid()) @db.Uuid
-  countryCode String   @db.Char(2)
+  id          String                                 @id @default(uuid()) @db.Uuid
+  countryCode String                                 @db.Char(2)
   slug        String
   nameFr      String
   nameEn      String
   /// Defaults to the country's time zone when null.
   timeZone    String?
-  enabled     Boolean  @default(false)
+  enabled     Boolean                                @default(false)
   /// geography(Point, 4326) — created in SQL migration.
   centre      Unsupported("geography(Point, 4326)")?
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
-  country     Country  @relation(fields: [countryCode], references: [code])
+  createdAt   DateTime                               @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime                               @updatedAt @db.Timestamptz(3)
+  country     Country                                @relation(fields: [countryCode], references: [code])
   zones       Zone[]
 
-  @@index([centre], type: Gist)
   @@unique([countryCode, slug])
+  @@index([centre], type: Gist)
 }
 
 enum ZoneKind {
@@ -76,19 +76,19 @@ enum ZoneKind {
 }
 
 model Zone {
-  id         String   @id @default(uuid()) @db.Uuid
-  cityId     String   @db.Uuid
+  id         String                                       @id @default(uuid()) @db.Uuid
+  cityId     String                                       @db.Uuid
   slug       String
   nameFr     String
   nameEn     String
-  kind       ZoneKind @default(OPERATING)
-  enabled    Boolean  @default(false)
+  kind       ZoneKind                                     @default(OPERATING)
+  enabled    Boolean                                      @default(false)
   /// geography(MultiPolygon, 4326) with a GIST index — created in SQL migration.
   area       Unsupported("geography(MultiPolygon, 4326)")
-  archivedAt DateTime? @db.Timestamptz(3)
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
-  city       City     @relation(fields: [cityId], references: [id])
+  archivedAt DateTime?                                    @db.Timestamptz(3)
+  createdAt  DateTime                                     @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime                                     @updatedAt @db.Timestamptz(3)
+  city       City                                         @relation(fields: [cityId], references: [id])
 
   // Unique (cityId, slug) among non-archived zones: partial unique index in SQL migration.
   @@index([cityId])
@@ -150,27 +150,27 @@ enum RuleChangeStatus {
 /// Rows are never edited or deleted (append-only trigger, except the status
 /// of a PENDING_APPROVAL row which is decided once).
 model RuleChange {
-  id           String           @id @default(uuid()) @db.Uuid
-  key          String
-  scopeLevel   ScopeLevel
+  id            String           @id @default(uuid()) @db.Uuid
+  key           String
+  scopeLevel    ScopeLevel
   /// "*" for PLATFORM, ISO code for COUNTRY, ids for the others.
-  scopeId      String
+  scopeId       String
   /// Canonical time-window string ("" = applies all the time).
-  windowKey    String           @default("")
+  windowKey     String           @default("")
   /// { days: [1..7], start: "HH:MM", end: "HH:MM" } in the scope's local time, or null.
-  timeWindow   Json?
+  timeWindow    Json?
   /// The value, or null to clear this override (inherit from the parent scope).
-  value        Json?
-  version      Int
-  status       RuleChangeStatus
-  effectiveFrom DateTime        @db.Timestamptz(3)
-  reason       String
-  createdBy    String
-  decidedBy    String?
-  decidedAt    DateTime?        @db.Timestamptz(3)
+  value         Json?
+  version       Int
+  status        RuleChangeStatus
+  effectiveFrom DateTime         @db.Timestamptz(3)
+  reason        String
+  createdBy     String
+  decidedBy     String?
+  decidedAt     DateTime?        @db.Timestamptz(3)
   /// Set when this version restores an earlier one (one-click rollback).
-  rollbackOfId String?          @db.Uuid
-  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  rollbackOfId  String?          @db.Uuid
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
 
   @@unique([key, scopeLevel, scopeId, windowKey, version])
   @@index([key, status, effectiveFrom])
@@ -194,4 +194,324 @@ model AdminAuditLog {
 
   @@index([targetType, targetId, createdAt])
   @@index([actorId, createdAt])
+}
+
+// ───────────────────────── Identity and access (§10, §16.20, §16.25) ─────────────────────────
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+/**
+ * One person, several permitted roles (§2A.1). Phone or email is the identity.
+ */
+model User {
+  id                 String            @id @default(uuid()) @db.Uuid
+  phoneE164          String?           @unique
+  email              String?           @unique
+  displayName        String?
+  countryCode        String?           @db.Char(2)
+  preferredLanguage  String            @default("fr")
+  status             UserStatus        @default(ACTIVE)
+  pinHash            String?
+  pinSetAt           DateTime?         @db.Timestamptz(3)
+  pinFailedAttempts  Int               @default(0)
+  pinLockedUntil     DateTime?         @db.Timestamptz(3)
+  /**
+   * AES-256-GCM encrypted authenticator secret (staff two-step verification).
+   */
+  totpSecretEnc      String?
+  totpEnabledAt      DateTime?         @db.Timestamptz(3)
+  totpLastStep       BigInt?
+  marketingConsentAt DateTime?         @db.Timestamptz(3)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
+  memberships        Membership[]
+  sessions           Session[]
+  devices            TrustedDevice[]
+  acceptances        LegalAcceptance[]
+}
+
+enum MembershipRole {
+  CUSTOMER
+  RIDER
+  DRIVER
+  TECHNICIAN
+  MERCHANT_OWNER
+  MERCHANT_STAFF
+  PHARMACIST
+  HOTEL_ADMIN
+  HOTEL_STAFF
+  HEALTH_ADMIN
+  HEALTH_RECEPTIONIST
+  PRACTITIONER
+  ORG_ADMIN
+  ORG_MEMBER
+  STAFF
+}
+
+enum MembershipScope {
+  PLATFORM
+  COUNTRY
+  CITY
+  MERCHANT
+  STORE
+  ORGANISATION
+}
+
+enum MembershipStatus {
+  ACTIVE
+  SUSPENDED
+  REMOVED
+  EXPIRED
+}
+
+/**
+ * A role held by a user within a scope (§10.1). STAFF memberships carry a position (StaffRole).
+ */
+model Membership {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @db.Uuid
+  role        MembershipRole
+  scopeType   MembershipScope
+  scopeId     String
+  staffRoleId String?          @db.Uuid
+  /**
+   * Merchant staff permissions per store (§16.15), filled in step 1.5.
+   */
+  permissions String[]         @default([])
+  status      MembershipStatus @default(ACTIVE)
+  endsAt      DateTime?        @db.Timestamptz(3)
+  createdBy   String?
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  user        User             @relation(fields: [userId], references: [id])
+  staffRole   StaffRole?       @relation(fields: [staffRoleId], references: [id])
+
+  @@index([userId, status])
+  @@index([role, scopeType, scopeId])
+}
+
+/**
+ * A position (ready-made or custom): a named set of permissions with money limits (§16.25).
+ */
+model StaffRole {
+  id                        String       @id @default(uuid()) @db.Uuid
+  key                       String       @unique
+  nameFr                    String
+  nameEn                    String
+  permissions               String[]
+  /**
+   * Per-currency limits in minor units, e.g. { "refunds": { "XAF": "50000" } }.
+   */
+  moneyLimits               Json         @default("{}")
+  /**
+   * Granting it needs confirmation by an Owner (Owner, Country manager, Finance).
+   */
+  requiresOwnerConfirmation Boolean      @default(false)
+  isTemplate                Boolean      @default(false)
+  archivedAt                DateTime?    @db.Timestamptz(3)
+  createdBy                 String?
+  createdAt                 DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime     @updatedAt @db.Timestamptz(3)
+  memberships               Membership[]
+}
+
+enum OtpChannel {
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum OtpPurpose {
+  SIGN_IN
+  STEP_UP
+  PIN_RESET
+  STAFF_INVITE
+}
+
+/**
+ * One-time code (§10.2): only an HMAC of the code is stored; single use; limited attempts.
+ */
+model OtpChallenge {
+  id              String     @id @default(uuid()) @db.Uuid
+  channel         OtpChannel
+  purpose         OtpPurpose
+  /**
+   * HMAC of the normalised phone/email, for rate limits without storing it twice.
+   */
+  destinationHash String
+  destination     String
+  userId          String?    @db.Uuid
+  app             String
+  codeHash        String
+  attempts        Int        @default(0)
+  maxAttempts     Int
+  expiresAt       DateTime   @db.Timestamptz(3)
+  consumedAt      DateTime?  @db.Timestamptz(3)
+  ipHash          String?
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([destinationHash, createdAt])
+  @@index([ipHash, createdAt])
+}
+
+/**
+ * A signed-in device. Opaque tokens; only their hashes are stored, so revocation is immediate.
+ */
+model Session {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @db.Uuid
+  app                 String
+  deviceId            String
+  deviceName          String?
+  accessTokenHash     String    @unique
+  accessExpiresAt     DateTime  @db.Timestamptz(3)
+  refreshTokenHash    String    @unique
+  previousRefreshHash String?
+  refreshExpiresAt    DateTime  @db.Timestamptz(3)
+  /**
+   * Sign-in method used: SMS, WHATSAPP, EMAIL, PIN (+TOTP for staff).
+   */
+  method              String
+  mfaVerifiedAt       DateTime? @db.Timestamptz(3)
+  stepUpAt            DateTime? @db.Timestamptz(3)
+  ip                  String?
+  userAgent           String?
+  lastUsedAt          DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt           DateTime? @db.Timestamptz(3)
+  revokedReason       String?
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+  user                User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, revokedAt])
+}
+
+/**
+ * Devices where PIN sign-in is allowed (§16.20). The device keeps a secret; we keep its hash.
+ */
+model TrustedDevice {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  deviceId   String
+  name       String?
+  secretHash String
+  trustedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  user       User      @relation(fields: [userId], references: [id])
+
+  @@unique([userId, deviceId])
+}
+
+/**
+ * Pending sign-in that still needs the staff second step (authenticator code).
+ */
+model MfaChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  tokenHash  String    @unique
+  userId     String    @db.Uuid
+  app        String
+  deviceId   String
+  deviceName String?
+  method     String
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+enum StaffInviteStatus {
+  AWAITING_OWNER_CONFIRMATION
+  SENT
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+/**
+ * Team invitation (§16.25). The link token is stored hashed.
+ */
+model StaffInvite {
+  id           String            @id @default(uuid()) @db.Uuid
+  tokenHash    String            @unique
+  displayName  String
+  phoneE164    String?
+  email        String?
+  language     String            @default("fr")
+  /**
+   * [{ staffRoleId, scopeType, scopeId }]
+   */
+  grants       Json
+  accessEndsAt DateTime?         @db.Timestamptz(3)
+  status       StaffInviteStatus
+  invitedBy    String
+  confirmedBy  String?
+  acceptedBy   String?           @db.Uuid
+  reason       String
+  expiresAt    DateTime          @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+}
+
+enum AccessChangeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/**
+ * A sensitive grant to an existing member waiting for a second Owner (§16.25).
+ */
+model StaffAccessChange {
+  id           String             @id @default(uuid()) @db.Uuid
+  targetUserId String             @db.Uuid
+  /**
+   * { grants, accessEndsAt }
+   */
+  payload      Json
+  status       AccessChangeStatus @default(PENDING)
+  requestedBy  String
+  decidedBy    String?
+  reason       String
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  decidedAt    DateTime?          @db.Timestamptz(3)
+}
+
+enum LegalDocumentKind {
+  TERMS
+  PRIVACY
+  STAFF_CONFIDENTIALITY
+}
+
+/**
+ * Versioned legal texts (§16.13). Texts are drafts until a lawyer confirms them.
+ */
+model LegalDocument {
+  id          String            @id @default(uuid()) @db.Uuid
+  kind        LegalDocumentKind
+  version     String
+  titleFr     String
+  titleEn     String
+  bodyFr      String
+  bodyEn      String
+  publishedAt DateTime          @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  acceptances LegalAcceptance[]
+
+  @@unique([kind, version])
+}
+
+model LegalAcceptance {
+  id         String        @id @default(uuid()) @db.Uuid
+  userId     String        @db.Uuid
+  documentId String        @db.Uuid
+  acceptedAt DateTime      @default(now()) @db.Timestamptz(3)
+  ip         String?
+  user       User          @relation(fields: [userId], references: [id])
+  document   LegalDocument @relation(fields: [documentId], references: [id])
+
+  @@unique([userId, documentId])
 }

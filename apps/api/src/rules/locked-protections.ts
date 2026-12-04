@@ -36,4 +36,10 @@ export const SECURITY_FLOORS: Record<string, { maxAllowed?: number; minAllowed?:
   'security.otp.maxAttempts': { maxAllowed: 10, minAllowed: 1 },
   /** PIN lockout cannot be turned off: at least 1, at most 10 attempts. */
   'security.pin.lockoutAttempts': { maxAllowed: 10, minAllowed: 1 },
+  /** A code can never be resent faster than every 30 seconds. */
+  'security.otp.resendCooldown': { minAllowed: 30 },
+  /** Access tokens never live longer than an hour (revocation is still immediate). */
+  'security.session.accessTtl': { maxAllowed: 3600 },
+  /** Staff must repeat two-step verification at least weekly. */
+  'security.session.staffRefreshTtl': { maxAllowed: 604800 },
 };

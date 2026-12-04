@@ -3,7 +3,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { RulesService } from '../../src/rules/rules.service';
-import { ADMIN_TOKEN, bootApp, createTestCountry, removeTestCountry } from './support/app';
+import { bootApp, createTestCountry, removeTestCountry } from './support/app';
+import { customerSession, staffSession, type TestPerson } from './support/auth';
 
 const CODE = 'XR';
 const A = { id: 'tester-a' };
@@ -146,16 +147,18 @@ describe('Rules center on a real database (§16.39)', () => {
   });
 
   describe('admin HTTP API', () => {
-    const auth = (r: request.Test, actor = 'tester-a') =>
-      r.set('authorization', `Bearer ${ADMIN_TOKEN()}`).set('x-actor-id', actor);
+    let owner: TestPerson;
+    const auth = (r: request.Test) => r.set(owner.auth);
+    beforeAll(async () => {
+      owner = await staffSession(app, { position: 'owner' });
+    });
 
-    it('refuses requests without the admin token or actor', async () => {
+    it('refuses requests without a staff session', async () => {
       await request(app.getHttpServer()).get('/v1/admin/rules/registry').expect(401);
-      await request(app.getHttpServer())
-        .get('/v1/admin/rules/registry')
-        .set('authorization', `Bearer ${ADMIN_TOKEN()}`)
-        .expect(401);
-      await request(app.getHttpServer()).get('/v1/admin/rules/registry').set('authorization', 'Bearer wrong').set('x-actor-id', 'a').expect(401);
+      await request(app.getHttpServer()).get('/v1/admin/rules/registry').set('authorization', 'Bearer wrong').expect(401);
+      const customer = await customerSession(app);
+      const res = await request(app.getHttpServer()).get('/v1/admin/rules/registry').set(customer.auth).expect(403);
+      expect(res.body.code).toBe('FORBIDDEN');
     });
 
     it('serves the registry and rule details', async () => {

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "YETARI design system: tokens, React Native components and the Tailwind preset (§2B).",
+  "description": "YETARI design system: tokens, React Native components and the Tailwind preset (\u00a72B).",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "exports": {
@@ -20,18 +20,24 @@
   },
   "dependencies": {
     "@expo-google-fonts/inter": "0.4.2",
-    "lucide-react-native": "1.87.0"
+    "lucide-react-native": "1.87.0",
+    "@yetari/api-client": "workspace:*",
+    "@yetari/i18n": "workspace:*"
   },
   "peerDependencies": {
     "react": "*",
     "react-native": "*",
-    "react-native-svg": "*"
+    "react-native-svg": "*",
+    "react-native-safe-area-context": "*"
   },
   "peerDependenciesMeta": {
     "react-native": {
       "optional": true
     },
     "react-native-svg": {
+      "optional": true
+    },
+    "react-native-safe-area-context": {
       "optional": true
     }
   },
@@ -41,6 +47,7 @@
     "react-native": "0.88.1",
     "react-native-svg": "15.16.0",
     "tsx": "4.23.15",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "react-native-safe-area-context": "5.11.1"
   }
 }

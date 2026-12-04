@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { appGate, createApiClient, type AppGate, type SwitchesSnapshot } from '@yetari/api-client';
-import { locale } from './i18n';
+
+import { apiUrl } from './account';
 
 const api = createApiClient({
-  baseUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000',
+  baseUrl: apiUrl,
   timeoutMs: 5000,
 });
 // Pilot country until the user's place is known (city/zone come with addresses, step 1.5).
@@ -15,7 +16,7 @@ const country = process.env.EXPO_PUBLIC_COUNTRY ?? 'CM';
  * comes back to the foreground, so ops can switch the app off or announce
  * maintenance without an app update.
  */
-export function useAppGate(): {
+export function useAppGate(locale: string): {
   gate: AppGate;
   snapshot: SwitchesSnapshot | null;
   reload: () => void;

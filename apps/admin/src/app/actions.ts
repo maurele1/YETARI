@@ -1,8 +1,7 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
-import { ACTOR_COOKIE, adminApi } from '../lib/api';
+import { adminApi } from '../lib/api';
 import type { RuleChange } from '../lib/types';
 
 export interface ActionState {
@@ -10,15 +9,6 @@ export interface ActionState {
   message?: string;
   pending?: boolean;
   affected?: string[];
-}
-
-const ACTOR = /^[a-zA-Z0-9._@-]{2,64}$/;
-
-export async function setActor(formData: FormData): Promise<void> {
-  const actor = String(formData.get('actor') ?? '').trim();
-  if (!ACTOR.test(actor)) return;
-  (await cookies()).set(ACTOR_COOKIE, actor, { httpOnly: true, sameSite: 'strict', path: '/' });
-  revalidatePath('/', 'layout');
 }
 
 /** Builds the typed value from the form, based on the rule type. */

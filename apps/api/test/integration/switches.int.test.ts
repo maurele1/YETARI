@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MODULES, moduleById } from '../../src/rules/registry';
 import { RulesService } from '../../src/rules/rules.service';
 import { SwitchesService, type SwitchesSnapshot } from '../../src/switches/switches.service';
-import { ADMIN_TOKEN, bootApp, createTestCountry, removeTestCountry } from './support/app';
+import { bootApp, createTestCountry, removeTestCountry } from './support/app';
+import { staffSession } from './support/auth';
 import { CORE_JOURNEYS } from './support/journeys';
 
 const CODE = 'XS';
@@ -167,8 +168,7 @@ describe('module switches and switch matrix (§16.52)', () => {
     await request(app.getHttpServer()).get('/v1/admin/modules').expect(401);
     const admin = await request(app.getHttpServer())
       .post('/v1/admin/modules/gas')
-      .set('authorization', `Bearer ${ADMIN_TOKEN()}`)
-      .set('x-actor-id', 'tester-http')
+      .set((await staffSession(app, { position: 'owner' })).auth)
       .send({ scopeLevel: 'COUNTRY', scopeId: CODE, state: 'ON', reason: 'try via http' });
     expect(admin.status).toBe(409);
     expect(admin.body.missingDependencies).toEqual(['deposits']);
