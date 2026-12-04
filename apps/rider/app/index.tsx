@@ -1,10 +1,11 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, Header, StatusBadge, Text, colors, spacing } from '@yetari/ui/native';
+import { router } from 'expo-router';
+import { Button, Card, Header, StatusBadge, Text, colors, spacing, useAccount } from '@yetari/ui/native';
 import { useApiHealth } from '../src/useApiHealth';
-import { t } from '../src/i18n';
 
 export default function Home() {
+  const { t } = useAccount();
   const health = useApiHealth();
   const badge =
     health === 'checking'
@@ -15,7 +16,9 @@ export default function Home() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <Header title={t('rider.title')} subtitle={t('rider.tagline')} />
+      <Header title={t('rider.title')} subtitle={t('rider.tagline')}>
+        <Button variant="secondary" label={t('common.settings')} onPress={() => router.push('/settings')} style={styles.settings} />
+      </Header>
       <ScrollView contentContainerStyle={styles.content}>
         <Card style={styles.card}>
           <Text variant="title">{t('health.title')}</Text>
@@ -39,5 +42,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface.background,
   },
   card: { gap: spacing[3] },
+  settings: { alignSelf: 'flex-start', backgroundColor: colors.surface.card, marginTop: spacing[2] },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
 });

@@ -10,8 +10,17 @@
       "package": "cm.yetari.partner",
       "predictiveBackGestureEnabled": false
     },
-    "ios": { "bundleIdentifier": "cm.yetari.partner" },
-    "plugins": ["expo-router", "expo-font", "expo-localization"],
-    "experiments": { "typedRoutes": false }
+    "ios": {
+      "bundleIdentifier": "cm.yetari.partner"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-localization",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

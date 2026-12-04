@@ -97,3 +97,4 @@ export function moduleAvailable(snapshot: SwitchesSnapshot | null, moduleId: str
   return snapshot?.modules[moduleId]?.available ?? false;
 }
 export type { AppName, MaintenanceNotice, SwitchesSnapshot } from '@yetari/shared-types';
+export * from './auth';
