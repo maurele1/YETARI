@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { CatalogueService } from '../../../src/catalogue/catalogue.service';
 import { RulesService } from '../../../src/rules/rules.service';
 import type { TestPerson } from './auth';
 
@@ -62,6 +63,10 @@ export async function seedStore(
       })
       .expect(201)
   ).body;
+  // The owner accepts the current merchant terms before the store can open (§16.15); recorded here as the admin.
+  const catalogue = app.get(CatalogueService);
+  const terms = await catalogue.currentMerchantTerms();
+  if (terms) await catalogue.acceptMerchantTerms(merchant.id, terms.version, { id: admin.userId });
   await http().put(`/v1/admin/stores/${store.id}/hours`).set(admin.auth).send({ hours: ALWAYS_OPEN, reason: 'test hours' }).expect(200);
   await http().post(`/v1/admin/stores/${store.id}/status`).set(admin.auth).send({ status: 'OPEN', reason: 'test' }).expect(201);
   const products = [];

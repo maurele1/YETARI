@@ -2,14 +2,17 @@ import { Injectable } from '@nestjs/common';
 import type { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
 import { normalisePhone } from '../auth/identity';
-import { badRequest, notFound } from '../common/errors';
-import type { MerchantInput, ProductInput, ProductUpdate, StoreExceptionInput, StoreHoursInput, StoreInput, StoreStatusInput, StoreUpdate } from '../contracts/schemas';
+import { badRequest, conflict, notFound } from '../common/errors';
+import type { MerchantInput, StoreCategoryInput, StoreExceptionInput, StoreHoursInput, StoreInput, StoreStatusInput, StoreUpdate } from '../contracts/schemas';
+import { LegalService } from '../auth/legal.service';
+import { MediaService } from '../media/media.service';
 import type { Prisma } from '../generated/prisma/client';
 import type { StoreStatus } from '../generated/prisma/enums';
 import { GeoRepository, type LatLng } from '../geo/geo.repository';
 import { PrismaService } from '../prisma/prisma.service';
 import type { Actor } from '../rules/rules.service';
 import { isOpenAt } from './opening-hours';
+import { customerProductWhere, orderableVariantWhere, productInclude, ProductsService } from './products.service';
 import { ORDER_TYPE_OF_MERCHANT, ReadinessService } from './readiness.service';
 
 const DEFAULT_PAGE = 20; // not-a-rule: list page size (§12.1 light data use)
@@ -18,40 +21,13 @@ export const storeInclude = {
   merchant: { select: { id: true, type: true, status: true, countryCode: true, displayName: true } },
   hours: { orderBy: [{ weekday: 'asc' }, { opens: 'asc' }] },
   exceptions: { orderBy: { date: 'asc' } },
+  logo: true,
+  cover: true,
 } satisfies Prisma.StoreInclude;
 
-export const productInclude = {
-  modifierGroups: { orderBy: { position: 'asc' }, include: { modifiers: { orderBy: { position: 'asc' } } } },
-} satisfies Prisma.ProductInclude;
-
 export type StoreRow = Prisma.StoreGetPayload<{ include: typeof storeInclude }>;
-export type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
 
 const money = (amountMinor: bigint, currency: string) => ({ amountMinor: amountMinor.toString(), currency });
-
-export function presentProduct(p: ProductRow) {
-  return {
-    id: p.id,
-    storeId: p.storeId,
-    name: { fr: p.nameFr, en: p.nameEn },
-    description: { fr: p.descriptionFr, en: p.descriptionEn },
-    category: p.category,
-    status: p.status,
-    price: money(p.priceMinor, p.currency),
-    inStock: p.inStock,
-    sizeClass: p.sizeClass,
-    ageRestricted: p.ageRestricted,
-    prescriptionRequired: p.prescriptionRequired,
-    version: p.version,
-    modifierGroups: p.modifierGroups.map((g) => ({
-      id: g.id,
-      name: { fr: g.nameFr, en: g.nameEn },
-      minSelect: g.minSelect,
-      maxSelect: g.maxSelect,
-      modifiers: g.modifiers.map((m) => ({ id: m.id, name: { fr: m.nameFr, en: m.nameEn }, priceDelta: money(m.priceDeltaMinor, p.currency), inStock: m.inStock })),
-    })),
-  };
-}
 
 /**
  * Merchants, stores, opening hours and products with modifiers (§16.3, basics
@@ -65,6 +41,9 @@ export class CatalogueService {
     private readonly geo: GeoRepository,
     private readonly audit: AuditService,
     private readonly readiness: ReadinessService,
+    private readonly products: ProductsService,
+    private readonly media: MediaService,
+    private readonly legal: LegalService,
   ) {}
 
   async timeZoneOfCity(cityId: string): Promise<string> {
@@ -78,7 +57,7 @@ export class CatalogueService {
   }
 
   /** Approved merchant, not archived, OPEN/BUSY and inside opening hours (§16.3). */
-  acceptingOrders(store: StoreRow, timeZone: string, at: Date = new Date()): boolean {
+  acceptingOrders(store: Pick<StoreRow, 'merchant' | 'archivedAt' | 'status' | 'hours' | 'exceptions'>, timeZone: string, at: Date = new Date()): boolean {
     return (
       store.merchant.status === 'APPROVED' &&
       !store.archivedAt &&
@@ -105,6 +84,8 @@ export class CatalogueService {
       quartier: store.quartier,
       landmark: store.landmark,
       zoneId: store.zoneId,
+      logo: store.logo && store.logo.status === 'APPROVED' ? this.media.present(store.logo) : null,
+      verified: store.verifiedAt !== null,
     };
   }
 
@@ -125,7 +106,7 @@ export class CatalogueService {
         status: { in: ['OPEN', 'BUSY'] },
         category: q.category,
         merchant: { status: 'APPROVED', ...(q.type ? { type: q.type } : {}) },
-        products: { some: { status: 'ACTIVE', inStock: true } },
+        products: { some: { ...customerProductWhere, variants: { some: orderableVariantWhere } } },
       },
       include: storeInclude,
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
@@ -148,14 +129,15 @@ export class CatalogueService {
     return { items, nextCursor: rows.length > take ? (page[page.length - 1]?.id ?? null) : null };
   }
 
-  /** A store page with its active products (DRAFT/ARCHIVED are hidden from customers). */
+  /** A store page (§16.15) with its products; customers see only active, approved, published ones. */
   async storeDetail(id: string, opts: { includeInactive?: boolean } = {}, at: Date = new Date()) {
+    const merchantView = opts.includeInactive === true;
     const store = await this.prisma.store.findFirst({
-      where: { id, ...(opts.includeInactive ? {} : { archivedAt: null, merchant: { status: 'APPROVED' } }) },
+      where: { id, ...(merchantView ? {} : { archivedAt: null, merchant: { status: 'APPROVED' } }) },
       include: {
         ...storeInclude,
         products: {
-          where: opts.includeInactive ? {} : { status: 'ACTIVE' },
+          where: merchantView ? {} : customerProductWhere,
           orderBy: [{ position: 'asc' }, { nameFr: 'asc' }],
           include: productInclude,
         },
@@ -164,14 +146,80 @@ export class CatalogueService {
     if (!store) throw notFound('STORE_NOT_FOUND');
     const timeZone = await this.timeZoneOfCity(store.cityId);
     const location = (await this.geo.storeLocations([store.id])).get(store.id) as LatLng;
+    const audience = merchantView ? 'merchant' : 'customer';
+    const present = await this.products.presenter(store.products, store.merchant.countryCode, audience, at);
+    const media = (m: StoreRow['logo']) => (m && (merchantView || m.status === 'APPROVED') ? this.media.present(m) : null);
     return {
       ...this.presentStore(store, location, timeZone, at),
+      logo: media(store.logo),
       description: { fr: store.descriptionFr, en: store.descriptionEn },
       addressText: store.addressText,
       hours: store.hours.map((h) => ({ weekday: h.weekday, opens: h.opens, closes: h.closes })),
       exceptions: store.exceptions.map((e) => ({ date: e.date, closed: e.closed, opens: e.opens, closes: e.closes, note: e.note })),
-      products: store.products.map(presentProduct),
+      cover: media(store.cover),
+      returnPolicy: { fr: store.returnPolicyFr, en: store.returnPolicyEn },
+      returnWindowDays: store.returnWindowDays,
+      servedZoneIds: store.servedZoneIds,
+      hideOutOfStock: store.hideOutOfStock,
+      products: store.products.map((p) => present(p, { hideUnavailable: store.hideOutOfStock })).filter((p) => merchantView || p.variants.length > 0),
     };
+  }
+
+  // ───────────── Store categories (§16.15: editable list) ─────────────
+
+  async categories(includeInactive = false) {
+    const rows = await this.prisma.storeCategory.findMany({ where: includeInactive ? {} : { active: true }, orderBy: [{ position: 'asc' }, { key: 'asc' }] });
+    return rows.map((c) => ({ key: c.key, name: { fr: c.nameFr, en: c.nameEn }, merchantTypes: c.merchantTypes, position: c.position, active: c.active }));
+  }
+
+  async saveCategory(input: z.infer<typeof StoreCategoryInput>, actor: Actor) {
+    const { reason, ...data } = input;
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.storeCategory.findUnique({ where: { key: data.key } });
+      const row = await tx.storeCategory.upsert({ where: { key: data.key }, create: data, update: data });
+      await this.audit.record({ actorId: actor.id, action: 'store_category.saved', targetType: 'store_category', targetId: data.key, before, after: data, reason, ip: actor.ip }, tx);
+      return { key: row.key, name: { fr: row.nameFr, en: row.nameEn }, merchantTypes: row.merchantTypes, position: row.position, active: row.active };
+    });
+  }
+
+  private async assertCategory(key: string, merchantType: StoreRow['merchant']['type']) {
+    const c = await this.prisma.storeCategory.findUnique({ where: { key } });
+    if (!c || !c.active || (c.merchantTypes.length > 0 && !c.merchantTypes.includes(merchantType))) throw badRequest('STORE_CATEGORY_INVALID', { category: key });
+  }
+
+  private async assertServedZones(cityId: string, zoneIds: string[]) {
+    if (zoneIds.length === 0) return;
+    const n = await this.prisma.zone.count({ where: { id: { in: zoneIds }, cityId, kind: 'OPERATING' } });
+    if (n !== new Set(zoneIds).size) throw badRequest('ZONE_NOT_FOUND');
+  }
+
+  // ───────────── Merchant terms (§16.13) and verification ─────────────
+
+  /** The current merchant terms, if any are published. */
+  async currentMerchantTerms() {
+    return (await this.legal.current()).find((d) => d.kind === 'MERCHANT_TERMS') ?? null;
+  }
+
+  async acceptMerchantTerms(merchantId: string, version: string, actor: Actor) {
+    const doc = await this.currentMerchantTerms();
+    if (!doc || doc.version !== version) throw badRequest('TERMS_ACCEPTANCE_REQUIRED', { kind: 'MERCHANT_TERMS' });
+    return this.prisma.$transaction(async (tx) => {
+      const m = await tx.merchant.update({ where: { id: merchantId }, data: { termsDocumentId: doc.id, termsAcceptedBy: actor.id, termsAcceptedAt: new Date() } });
+      await tx.legalAcceptance.createMany({ data: [{ userId: actor.id, documentId: doc.id, ip: actor.ip ?? null }], skipDuplicates: true });
+      await this.audit.record({ actorId: actor.id, action: 'merchant.terms_accepted', targetType: 'merchant', targetId: merchantId, after: { kind: 'MERCHANT_TERMS', version }, reason: 'accepted', ip: actor.ip }, tx);
+      return { merchantId: m.id, version, acceptedAt: (m.termsAcceptedAt as Date).toISOString() };
+    });
+  }
+
+  /** "Verified" badge after admin checks; afterwards new photos no longer wait for moderation. */
+  async verifyStore(id: string, verified: boolean, reason: string, actor: Actor) {
+    return this.prisma.$transaction(async (tx) => {
+      const s = await tx.store.findUnique({ where: { id } });
+      if (!s) throw notFound('STORE_NOT_FOUND');
+      const updated = await tx.store.update({ where: { id }, data: verified ? { verifiedAt: s.verifiedAt ?? new Date(), verifiedBy: actor.id } : { verifiedAt: null, verifiedBy: null } });
+      await this.audit.record({ actorId: actor.id, action: verified ? 'store.verified' : 'store.unverified', targetType: 'store', targetId: id, before: { verified: s.verifiedAt !== null }, after: { verified }, reason, ip: actor.ip }, tx);
+      return { id, verified: updated.verifiedAt !== null };
+    });
   }
 
   // ───────────── Admin: merchants and stores ─────────────
@@ -208,6 +256,8 @@ export class CatalogueService {
     const city = await this.prisma.city.findUnique({ where: { id: input.cityId }, include: { country: true } });
     if (!city || city.countryCode !== merchant.countryCode) throw badRequest('CITY_NOT_IN_MERCHANT_COUNTRY');
     const zone = await this.operatingZone(city.id, input.location);
+    await this.assertCategory(input.category, merchant.type);
+    await this.assertServedZones(city.id, input.servedZoneIds);
     const phoneE164 = normalisePhone(input.phone, city.country);
     const minimum = input.minimumOrderMinor ? BigInt(input.minimumOrderMinor) : null;
     if (minimum !== null && minimum < 0n) throw badRequest('PRICE_INVALID', { field: 'minimumOrderMinor' });
@@ -230,6 +280,11 @@ export class CatalogueService {
           landmark: input.landmark,
           quartier: input.quartier,
           phoneE164,
+          returnPolicyFr: input.returnPolicyFr ?? null,
+          returnPolicyEn: input.returnPolicyEn ?? null,
+          returnWindowDays: input.returnWindowDays ?? null,
+          servedZoneIds: input.servedZoneIds,
+          hideOutOfStock: input.hideOutOfStock,
         },
       });
       await this.geo.setStoreLocation(store.id, input.location, tx);
@@ -243,6 +298,10 @@ export class CatalogueService {
     if (!store) throw notFound('STORE_NOT_FOUND');
     const country = await this.prisma.country.findUniqueOrThrow({ where: { code: store.merchant.countryCode } });
     const zone = input.location ? await this.operatingZone(store.cityId, input.location) : null;
+    if (input.category) await this.assertCategory(input.category, store.merchant.type);
+    if (input.servedZoneIds) await this.assertServedZones(store.cityId, input.servedZoneIds);
+    const mediaIds = [input.logoId, input.coverId].filter((x): x is string => typeof x === 'string');
+    await this.media.assertUsable(id, mediaIds);
     const { reason, location, phone, minimumOrderMinor, ...rest } = input;
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.store.update({
@@ -301,6 +360,12 @@ export class CatalogueService {
       const store = await tx.store.findUnique({ where: { id } });
       if (!store || store.archivedAt) throw notFound('STORE_NOT_FOUND');
       const reopening = input.status === 'OPEN' || input.status === 'BUSY';
+      if (reopening) {
+        // Merchants accept the current merchant terms before a store goes live (§16.15, §16.13).
+        const terms = await this.currentMerchantTerms();
+        const merchant = await tx.merchant.findUniqueOrThrow({ where: { id: store.merchantId }, select: { termsDocumentId: true } });
+        if (terms && merchant.termsDocumentId !== terms.id) throw conflict('MERCHANT_TERMS_REQUIRED', { version: terms.version });
+      }
       const updated = await tx.store.update({
         where: { id },
         data: {
@@ -314,65 +379,6 @@ export class CatalogueService {
         tx,
       );
       return updated;
-    });
-  }
-
-  // ───────────── Admin: products ─────────────
-
-  private modifierData(groups: z.infer<typeof ProductInput>['modifierGroups']) {
-    return groups.map((g, i) => {
-      if (g.maxSelect < g.minSelect || g.minSelect > g.modifiers.length) throw badRequest('MODIFIER_GROUP_INVALID', { index: i });
-      return {
-        nameFr: g.nameFr,
-        nameEn: g.nameEn,
-        minSelect: g.minSelect,
-        maxSelect: g.maxSelect,
-        position: i,
-        modifiers: { create: g.modifiers.map((m, j) => ({ nameFr: m.nameFr, nameEn: m.nameEn, priceDeltaMinor: BigInt(m.priceDeltaMinor), inStock: m.inStock, position: j })) },
-      };
-    });
-  }
-
-  private checkPrice(priceMinor: string | undefined) {
-    if (priceMinor !== undefined && BigInt(priceMinor) < 0n) throw badRequest('PRICE_INVALID', { field: 'priceMinor' });
-  }
-
-  async createProduct(storeId: string, input: z.infer<typeof ProductInput>, actor: Actor) {
-    const store = await this.prisma.store.findUnique({ where: { id: storeId }, include: { merchant: true } });
-    if (!store) throw notFound('STORE_NOT_FOUND');
-    this.checkPrice(input.priceMinor);
-    if (input.prescriptionRequired && store.merchant.type !== 'PHARMACY') throw badRequest('PRESCRIPTION_PHARMACY_ONLY');
-    const { modifierGroups, priceMinor, ...rest } = input;
-    return this.prisma.$transaction(async (tx) => {
-      const p = await tx.product.create({
-        data: { ...rest, storeId, priceMinor: BigInt(priceMinor), currency: store.currency, modifierGroups: { create: this.modifierData(modifierGroups) } },
-        include: productInclude,
-      });
-      await this.audit.record({ actorId: actor.id, action: 'product.created', targetType: 'product', targetId: p.id, after: presentProduct(p), reason: 'created', ip: actor.ip }, tx);
-      return presentProduct(p);
-    });
-  }
-
-  /** Every change bumps `version`, so a quote built on the old version is refused at order time (§16.7). */
-  async updateProduct(id: string, input: z.infer<typeof ProductUpdate>, actor: Actor) {
-    this.checkPrice(input.priceMinor);
-    return this.prisma.$transaction(async (tx) => {
-      const before = await tx.product.findUnique({ where: { id }, include: productInclude });
-      if (!before) throw notFound('PRODUCT_NOT_FOUND');
-      const { modifierGroups, priceMinor, ...rest } = input;
-      if (modifierGroups) await tx.modifierGroup.deleteMany({ where: { productId: id } });
-      const updated = await tx.product.update({
-        where: { id },
-        data: {
-          ...rest,
-          ...(priceMinor !== undefined ? { priceMinor: BigInt(priceMinor) } : {}),
-          ...(modifierGroups ? { modifierGroups: { create: this.modifierData(modifierGroups) } } : {}),
-          version: { increment: 1 },
-        },
-        include: productInclude,
-      });
-      await this.audit.record({ actorId: actor.id, action: 'product.updated', targetType: 'product', targetId: id, before: presentProduct(before), after: presentProduct(updated), reason: 'updated', ip: actor.ip }, tx);
-      return presentProduct(updated);
     });
   }
 

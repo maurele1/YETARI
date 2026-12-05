@@ -2,6 +2,15 @@ import { Module } from '@nestjs/common';
 import { AddressesService } from '../addresses/addresses.service';
 import { AdminCatalogueController, PartnerStoresController, PublicCatalogueController } from '../catalogue/catalogue.controller';
 import { CatalogueService } from '../catalogue/catalogue.service';
+import { ProductsService } from '../catalogue/products.service';
+import { StockService } from '../catalogue/stock.service';
+import { AdminCatalogueModerationController, PartnerCatalogueController } from '../catalogue/partner-catalogue.controller';
+import { ChangeRequestsService } from './change-requests.service';
+import { ModerationService } from '../catalogue/moderation.service';
+import { MerchantStaffService } from '../catalogue/merchant-staff.service';
+import { BulkController } from '../catalogue/bulk/bulk.controller';
+import { BulkService } from '../catalogue/bulk/bulk.service';
+import { AuthModule } from '../auth/auth.module';
 import { ReadinessService } from '../catalogue/readiness.service';
 import { PricingModule } from '../pricing/pricing.module';
 import { RulesModule } from '../rules/rules.module';
@@ -11,11 +20,11 @@ import { OrdersService } from './orders.service';
 import { QuoteService } from './quote.service';
 import { OrderStateService } from './state/order-state.service';
 
-/** Catalogue, addresses, quotes and orders (step 1.4). */
+/** Catalogue, stock, addresses, quotes and orders (steps 1.4–1.5). */
 @Module({
-  imports: [RulesModule, PricingModule],
-  controllers: [PublicCatalogueController, PartnerStoresController, AdminCatalogueController, AddressesController, AddressCheckController, QuotesController, OrdersController, AdminOrdersController],
-  providers: [CatalogueService, ReadinessService, AddressesService, QuoteService, IdempotencyService, OrderStateService, OrdersService],
+  imports: [RulesModule, PricingModule, AuthModule],
+  controllers: [PublicCatalogueController, PartnerStoresController, AdminCatalogueController, PartnerCatalogueController, AdminCatalogueModerationController, BulkController, AddressesController, AddressCheckController, QuotesController, OrdersController, AdminOrdersController],
+  providers: [CatalogueService, ProductsService, StockService, ChangeRequestsService, ModerationService, MerchantStaffService, BulkService, ReadinessService, AddressesService, QuoteService, IdempotencyService, OrderStateService, OrdersService],
   exports: [OrderStateService, OrdersService, QuoteService, CatalogueService],
 })
 export class OrdersModule {}

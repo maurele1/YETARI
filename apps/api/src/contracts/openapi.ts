@@ -15,14 +15,15 @@ import * as S from './schemas';
  */
 
 type Schema = z.ZodType;
-type Response = Schema | { arrayOf: Schema } | 'object' | 'csv' | 'none';
+type Response = Schema | { arrayOf: Schema } | 'object' | 'csv' | 'file' | 'none';
 
 export interface Operation {
   summary: string;
   tag: string;
   /** Default: needs a bearer access token. */
   public?: true;
-  body?: Schema | 'object';
+  /** 'binary': the raw file is the request body (photo upload, catalogue import). */
+  body?: Schema | 'object' | 'binary';
   query?: z.ZodObject;
   /** Plain query parameters without a contract yet. */
   queryNames?: readonly string[];
@@ -73,6 +74,50 @@ export const ROUTES: Record<string, Operation> = {
   'GET /v1/catalogue/stores/:id': { summary: 'A store with its products', tag: 'catalogue', public: true, response: S.StoreDetail },
   'POST /v1/partner/stores/:id/status': { summary: 'Open, busy, pause or close a store', tag: 'partner', body: S.StoreStatusInput, response: S.StoreStatusResult },
   'GET /v1/partner/stores/:id/orders': { summary: 'Orders of a store', tag: 'partner', query: S.OrderListQuery, response: S.OrderList },
+  'GET /v1/catalogue/categories': { summary: 'Store categories', tag: 'catalogue', public: true, response: { arrayOf: S.StoreCategoryDto } },
+  'GET /v1/catalogue/stores/:id/products': { summary: 'Products of a store: search, filters, sort', tag: 'catalogue', public: true, query: S.ProductListQuery, response: S.ProductList },
+  'GET /v1/catalogue/products/:id': { summary: 'A product with photos and variants', tag: 'catalogue', public: true, response: S.Product },
+  'POST /v1/catalogue/products/:id/reports': { summary: 'Report a product', tag: 'catalogue', body: S.ProductReportInput, response: object },
+  'GET /v1/media/files/stores/:storeId/:file': { summary: 'A stored photo (local development storage only)', tag: 'catalogue', public: true, response: 'none' },
+
+  // ───────────── YETARI Partner: merchants, store page, staff (§16.15) ─────────────
+  'GET /v1/partner/merchants': { summary: 'My merchants, stores and permissions', tag: 'partner', response: object },
+  'POST /v1/partner/merchants/:id/terms': { summary: 'Accept the merchant terms (owner)', tag: 'partner', body: object, response: object, status: 200 },
+  'GET /v1/partner/merchants/:id/staff': { summary: 'Staff of the stores I manage', tag: 'partner', response: object },
+  'POST /v1/partner/merchants/:id/staff': { summary: 'Add a staff member with permissions per store', tag: 'partner', body: S.StaffInput, response: object },
+  'PATCH /v1/partner/merchants/:id/staff/:membershipId': { summary: 'Change a staff member’s permissions', tag: 'partner', body: S.StaffUpdate, response: object },
+  'DELETE /v1/partner/merchants/:id/staff/:membershipId': { summary: 'Remove a staff member (applies at once)', tag: 'partner', body: ReasonBody, response: 'none', status: 204 },
+  'GET /v1/partner/stores/:id': { summary: 'My store page, including hidden products', tag: 'partner', response: S.StoreDetail },
+  'PATCH /v1/partner/stores/:id': { summary: 'Edit the store page', tag: 'partner', body: S.StoreUpdate, response: S.StoreDetail },
+  'PUT /v1/partner/stores/:id/hours': { summary: 'Weekly opening hours', tag: 'partner', body: S.StoreHoursInput, response: object },
+  'PUT /v1/partner/stores/:id/exceptions': { summary: 'Holiday or special hours', tag: 'partner', body: S.StoreExceptionInput, response: object },
+  'POST /v1/partner/stores/:id/media': { summary: 'Upload a photo (resized, metadata removed; moderated for new stores)', tag: 'partner', body: 'binary', response: S.Media },
+
+  // ───────────── YETARI Partner: products, variants, prices, stock (§16.15) ─────────────
+  'GET /v1/partner/stores/:id/products': { summary: 'Products of my store', tag: 'partner', query: S.PartnerProductQuery, response: S.PartnerProductList },
+  'POST /v1/partner/stores/:id/products': { summary: 'Add a product', tag: 'partner', body: S.ProductInput, response: S.Product },
+  'GET /v1/partner/stores/:id/lookup': { summary: 'Find a variant by barcode or SKU', tag: 'partner', queryNames: ['code'], response: object },
+  'GET /v1/partner/stores/:id/stock-alerts': { summary: 'Open low-stock alerts', tag: 'partner', response: { arrayOf: S.StockAlertDto } },
+  'GET /v1/partner/products/:id': { summary: 'A product', tag: 'partner', response: S.Product },
+  'PATCH /v1/partner/products/:id': { summary: 'Edit a product', tag: 'partner', body: S.ProductUpdate, response: S.Product },
+  'DELETE /v1/partner/products/:id': { summary: 'Delete a product never ordered (otherwise archive it)', tag: 'partner', response: 'none', status: 204 },
+  'PUT /v1/partner/products/:id/photos': { summary: 'Set the product photos (up to 8, in order)', tag: 'partner', body: S.ProductPhotosInput, response: S.Product },
+  'POST /v1/partner/products/:id/duplicate': { summary: 'Copy a product as a draft', tag: 'partner', response: S.Product },
+  'POST /v1/partner/products/:id/variants': { summary: 'Add a variant', tag: 'partner', body: S.VariantInput, response: S.Product },
+  'PATCH /v1/partner/variants/:id': { summary: 'Edit a variant', tag: 'partner', body: S.VariantUpdate, response: S.Product },
+  'PUT /v1/partner/variants/:id/price': { summary: 'Set price and sale price', tag: 'partner', body: S.VariantPriceInput, response: S.Product },
+  'GET /v1/partner/variants/:id/price-history': { summary: 'Price history', tag: 'partner', response: { arrayOf: S.PriceHistoryDto } },
+  'PUT /v1/partner/variants/:id/availability': { summary: 'Mark in or out of stock (untracked variants)', tag: 'partner', body: S.AvailabilityInput, response: S.Product },
+  'POST /v1/partner/variants/:id/stock': { summary: 'Receive, return, adjust or count stock', tag: 'partner', body: S.StockInput, response: S.Product },
+  'GET /v1/partner/variants/:id/movements': { summary: 'Stock movements, newest first', tag: 'partner', response: { arrayOf: S.StockMovementDto } },
+
+  // ───────────── YETARI Partner web portal: bulk tools (§16.15) ─────────────
+  'GET /v1/partner/stores/:id/catalogue/export': { summary: 'Catalogue as CSV or Excel', tag: 'partner', queryNames: ['format'], response: 'file' },
+  'POST /v1/partner/stores/:id/catalogue/import': { summary: 'Preview, or apply when error-free, a CSV or Excel catalogue', tag: 'partner', queryNames: ['format', 'apply', 'reason'], body: 'binary', response: object, status: 200 },
+  'POST /v1/partner/stores/:id/catalogue/bulk/price': { summary: 'Change many prices at once (preview or apply)', tag: 'partner', body: S.BulkPriceInput, response: object, status: 200 },
+  'POST /v1/partner/stores/:id/catalogue/bulk/stock': { summary: 'Set many stock counts at once', tag: 'partner', body: S.BulkStockInput, response: object, status: 200 },
+  'POST /v1/partner/stores/:id/catalogue/bulk/status': { summary: 'Publish, hide or archive many products', tag: 'partner', body: S.BulkStatusInput, response: object, status: 200 },
+  'GET /v1/partner/stores/:id/catalogue/reports': { summary: 'Sales, best sellers, stock value, low stock', tag: 'partner', queryNames: ['from', 'to'], response: object },
 
   // ───────────── Addresses (§12.1) ─────────────
   'POST /v1/addresses/check': { summary: 'Zone and accuracy check while placing the pin', tag: 'addresses', body: S.AddressCheckInput, response: S.AddressCheck, status: 200 },
@@ -97,6 +142,8 @@ export const ROUTES: Record<string, Operation> = {
   'GET /v1/orders/:id/events': { summary: 'Status history of an order', tag: 'orders', response: { arrayOf: S.OrderEventDto } },
   'POST /v1/orders/:id/transitions': { summary: 'One status change, as customer, merchant, rider or support', tag: 'orders', body: S.TransitionInput, response: S.Order, status: 200 },
   'POST /v1/orders/:id/age-check': { summary: 'Record the ID check at handover (§16.48)', tag: 'orders', body: S.AgeCheckInput, response: S.Order, status: 200 },
+  'POST /v1/orders/:id/missing-items': { summary: 'Merchant: an item is missing, with an optional substitute (§16.15)', tag: 'orders', body: S.MissingItemInput, response: S.ChangeRequestDto },
+  'POST /v1/orders/:id/change-requests/:crId/answer': { summary: 'Customer: accept the substitute, remove the item or cancel', tag: 'orders', body: S.ChangeAnswerInput, response: S.Order, status: 200 },
 
   // ───────────── Admin: catalogue ─────────────
   'GET /v1/admin/merchants': { summary: 'Merchants', tag: 'admin-catalogue', queryNames: ['country'], response: object },
@@ -111,6 +158,16 @@ export const ROUTES: Record<string, Operation> = {
   'POST /v1/admin/stores/:id/status': { summary: 'Store status', tag: 'admin-catalogue', body: S.StoreStatusInput, response: S.StoreStatusResult },
   'POST /v1/admin/stores/:id/products': { summary: 'Add a product', tag: 'admin-catalogue', body: S.ProductInput, response: S.Product },
   'PATCH /v1/admin/products/:id': { summary: 'Edit a product', tag: 'admin-catalogue', body: S.ProductUpdate, response: S.Product },
+  'POST /v1/admin/stores/:id/verify': { summary: 'Give or remove the Verified badge', tag: 'admin-catalogue', body: object, response: object, status: 200 },
+  'GET /v1/admin/catalogue/categories': { summary: 'Store categories, including inactive', tag: 'admin-catalogue', response: { arrayOf: S.StoreCategoryDto } },
+  'PUT /v1/admin/catalogue/categories/:key': { summary: 'Create or edit a store category', tag: 'admin-catalogue', body: object, response: S.StoreCategoryDto, status: 200 },
+  'GET /v1/admin/catalogue/moderation': { summary: 'Restricted products waiting for approval', tag: 'admin-catalogue', response: object },
+  'POST /v1/admin/catalogue/products/:id/moderation': { summary: 'Approve or reject a restricted product', tag: 'admin-catalogue', body: S.ModerationDecisionInput, response: object, status: 200 },
+  'POST /v1/admin/catalogue/products/:id/publish': { summary: 'Unpublish or republish a product', tag: 'admin-catalogue', body: S.PublishInput, response: object, status: 200 },
+  'GET /v1/admin/catalogue/reports': { summary: 'Open product reports', tag: 'admin-catalogue', response: object },
+  'POST /v1/admin/catalogue/reports/:id': { summary: 'Close or act on a product report', tag: 'admin-catalogue', body: S.ReportDecisionInput, response: object, status: 200 },
+  'GET /v1/admin/media/pending': { summary: 'Photos waiting for moderation', tag: 'admin-catalogue', queryNames: ['country'], response: object },
+  'POST /v1/admin/media/:id/decision': { summary: 'Approve or reject a photo', tag: 'admin-catalogue', body: S.MediaDecisionInput, response: S.Media, status: 200 },
 
   // ───────────── Admin: orders ─────────────
   'GET /v1/admin/orders': { summary: 'Latest orders in a city', tag: 'admin-orders', queryNames: ['city'], response: { arrayOf: S.Order } },
@@ -182,9 +239,11 @@ function idOf(schema: Schema): string {
 }
 const ref = (schema: Schema) => ({ $ref: `#/components/schemas/${idOf(schema)}` });
 
-function content(r: Response | Schema | 'object') {
+function content(r: Response | Schema | 'object' | 'binary') {
   if (r === 'none') return undefined;
   if (r === 'csv') return { 'text/csv': { schema: { type: 'string' } } };
+  if (r === 'binary') return { 'application/octet-stream': { schema: { type: 'string', contentMediaType: 'application/octet-stream' } } };
+  if (r === 'file') return { 'text/csv': { schema: { type: 'string' } }, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { schema: { type: 'string', contentMediaType: 'application/octet-stream' } } };
   if (r === 'object') return { 'application/json': { schema: { type: 'object', additionalProperties: true } } };
   if ('arrayOf' in r) return { 'application/json': { schema: { type: 'array', items: ref(r.arrayOf) } } };
   return { 'application/json': { schema: ref(r) } };
@@ -231,7 +290,7 @@ function components() {
   const requestRoots = new Set<string>();
   const responseRoots = new Set<string>(['Error']);
   for (const op of Object.values(ROUTES)) {
-    if (op.body && op.body !== 'object') requestRoots.add(idOf(op.body));
+    if (op.body && op.body !== 'object' && op.body !== 'binary') requestRoots.add(idOf(op.body));
     const r = op.response;
     if (r && typeof r === 'object') responseRoots.add(idOf('arrayOf' in r ? r.arrayOf : r));
     for (const e of Object.values(op.errors ?? {})) responseRoots.add(idOf(e));

@@ -24,7 +24,7 @@ async function acceptAll(app: INestApplication, userId: string, staff: boolean) 
   const docs = (await legal.current()).filter((d) => legal.requiredKinds(staff).includes(d.kind));
   await legal.accept(
     userId,
-    docs.map((d) => ({ kind: d.kind, version: d.version })),
+    docs.map((d) => ({ kind: d.kind as 'TERMS' | 'PRIVACY' | 'STAFF_CONFIDENTIALITY', version: d.version })),
     null,
   );
 }

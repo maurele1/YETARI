@@ -57,6 +57,43 @@ export const Modifier = z
 export const ModifierGroup = z
   .object({ id: Id, name: I18nName, minSelect: z.number().int(), maxSelect: z.number().int(), modifiers: z.array(Modifier) })
   .meta({ id: 'ModifierGroup' });
+export const MODERATION_STATUSES = ['NOT_REQUIRED', 'PENDING', 'APPROVED', 'REJECTED'] as const;
+export const Media = z
+  .object({
+    id: Id,
+    status: z.enum(MODERATION_STATUSES),
+    width: z.number().int(),
+    height: z.number().int(),
+    urls: z.object({ thumb: z.string(), medium: z.string(), large: z.string() }),
+    rejectReason: z.string().nullable(),
+  })
+  .meta({ id: 'Media' });
+export const OptionType = z.object({ key: z.string(), name: I18nName }).meta({ id: 'OptionType' });
+export const Variant = z
+  .object({
+    id: Id,
+    sku: z.string(),
+    barcode: z.string().nullable(),
+    /** { size: "M", colour: "Rouge" }; {} for a simple product. */
+    options: z.record(z.string(), z.string()),
+    isDefault: z.boolean(),
+    /** Price the customer pays now (sale price while a sale runs). */
+    price: Money,
+    regularPrice: Money,
+    /** "Was" price, shown only when the regular price was genuinely in effect before the sale (§16.15). */
+    compareAt: Money.nullable(),
+    available: z.boolean(),
+    photo: Media.nullable(),
+    version: z.number().int(),
+    /** Merchant and admin views only. */
+    sale: z.object({ price: Money, startsAt: z.iso.datetime(), endsAt: z.iso.datetime().nullable() }).nullable().optional(),
+    trackInventory: z.boolean().optional(),
+    inStock: z.boolean().optional(),
+    stockQuantity: z.number().int().optional(),
+    lowStockThreshold: z.number().int().nullable().optional(),
+    archived: z.boolean().optional(),
+  })
+  .meta({ id: 'Variant' });
 export const Product = z
   .object({
     id: Id,
@@ -64,12 +101,23 @@ export const Product = z
     name: I18nName,
     description: z.object({ fr: z.string().nullable(), en: z.string().nullable() }),
     category: z.string().nullable(),
+    brand: z.string().nullable(),
+    tags: z.array(z.string()),
     status: z.enum(PRODUCT_STATUSES),
+    /** Lowest price among available variants ("from"), or the default variant's price. */
     price: Money,
+    /** At least one variant can be ordered. */
     inStock: z.boolean(),
     sizeClass: z.enum(SIZE_CLASSES),
+    weightGrams: z.number().int().nullable(),
     ageRestricted: z.boolean(),
     prescriptionRequired: z.boolean(),
+    itemClass: z.string().nullable(),
+    moderationStatus: z.enum(MODERATION_STATUSES),
+    unpublished: z.boolean(),
+    optionTypes: z.array(OptionType),
+    variants: z.array(Variant),
+    photos: z.array(Media),
     version: z.number().int(),
     modifierGroups: z.array(ModifierGroup),
   })
@@ -105,6 +153,13 @@ export const StoreDetail = StoreSummary.extend({
   addressText: z.string(),
   hours: z.array(OpeningHours),
   exceptions: z.array(StoreException),
+  logo: Media.nullable(),
+  cover: Media.nullable(),
+  returnPolicy: z.object({ fr: z.string().nullable(), en: z.string().nullable() }),
+  returnWindowDays: z.number().int().nullable(),
+  servedZoneIds: z.array(Id),
+  verified: z.boolean(),
+  hideOutOfStock: z.boolean(),
   products: z.array(Product),
 }).meta({ id: 'StoreDetail' });
 export const StoreList = z.object({ items: z.array(StoreSummary), nextCursor: z.string().nullable() }).meta({ id: 'StoreList' });
@@ -141,6 +196,13 @@ export const StoreInput = z.object({
   quartier: text(120),
   phone: text(30),
   location: LatLng,
+  logoId: Id.nullable().optional(),
+  coverId: Id.nullable().optional(),
+  returnPolicyFr: optionalText(4000),
+  returnPolicyEn: optionalText(4000),
+  returnWindowDays: z.number().int().min(0).max(365).nullable().optional(),
+  servedZoneIds: z.array(Id).max(50).default([]),
+  hideOutOfStock: z.boolean().default(false),
 }).meta({ id: 'StoreInput' });
 export const StoreUpdate = patchOf(StoreInput.omit({ cityId: true })).extend({ reason: text(500) }).meta({ id: 'StoreUpdate' });
 export const StoreHoursInput = z.object({ hours: z.array(OpeningHours).max(50), reason: text(500) }).meta({ id: 'StoreHoursInput' });
@@ -156,23 +218,160 @@ export const ModifierGroupInput = z.object({
   maxSelect: z.number().int().min(1).max(50),
   modifiers: z.array(ModifierInput).min(1).max(50),
 });
-export const ProductInput = z.object({
-  nameFr: text(200),
-  nameEn: text(200),
-  descriptionFr: optionalText(4000),
-  descriptionEn: optionalText(4000),
-  category: optionalText(80),
-  status: z.enum(PRODUCT_STATUSES).default('DRAFT'),
-  priceMinor: minor,
+const isoDate = z.iso.datetime({ offset: true });
+export const OptionTypeInput = z.object({ key: z.string().regex(/^[a-z][a-z0-9_]{0,29}$/), nameFr: text(40), nameEn: text(40) });
+const variantFields = {
+  /** Generated when left out. */
+  sku: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._\-/]+$/).optional(),
+  barcode: z.string().trim().min(4).max(64).regex(/^[A-Za-z0-9-]+$/).nullable().optional(),
+  options: z.record(z.string(), text(60)).default({}),
+  photoId: Id.nullable().optional(),
+  trackInventory: z.boolean().default(false),
   inStock: z.boolean().default(true),
-  sizeClass: z.enum(SIZE_CLASSES).default('SMALL'),
-  weightGrams: z.number().int().min(0).max(1_000_000).nullable().optional(),
-  ageRestricted: z.boolean().default(false),
-  prescriptionRequired: z.boolean().default(false),
-  prepMinutes: z.number().int().min(0).max(24 * 60).nullable().optional(),
-  modifierGroups: z.array(ModifierGroupInput).max(20).default([]),
-}).meta({ id: 'ProductInput' });
-export const ProductUpdate = patchOf(ProductInput).meta({ id: 'ProductUpdate' });
+  lowStockThreshold: z.number().int().min(0).max(1_000_000).nullable().optional(),
+};
+export const VariantInput = z
+  .object({
+    ...variantFields,
+    priceMinor: minor,
+    salePriceMinor: minor.nullable().optional(),
+    saleStartsAt: isoDate.nullable().optional(),
+    saleEndsAt: isoDate.nullable().optional(),
+    /** Opening quantity (a RECEIVED movement) for a tracked variant. */
+    initialStock: z.number().int().min(0).max(1_000_000).optional(),
+  })
+  .meta({ id: 'VariantInput' });
+export const VariantUpdate = patchOf(z.object(variantFields)).extend({ archived: z.boolean().optional() }).meta({ id: 'VariantUpdate' });
+export const VariantPriceInput = z
+  .object({
+    priceMinor: minor,
+    salePriceMinor: minor.nullable().optional(),
+    saleStartsAt: isoDate.nullable().optional(),
+    saleEndsAt: isoDate.nullable().optional(),
+    reason: text(500),
+  })
+  .meta({ id: 'VariantPriceInput' });
+export const StockInput = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('RECEIVED'), units: z.number().int().min(1).max(1_000_000), reason: optionalText(500) }),
+    z.object({ kind: z.literal('RETURNED'), units: z.number().int().min(1).max(1_000_000), reason: text(500) }),
+    z.object({ kind: z.literal('ADJUSTED'), delta: z.number().int().min(-1_000_000).max(1_000_000).refine((d) => d !== 0), reason: text(500) }),
+    /** Stock take: set the counted quantity; the difference is an ADJUSTED movement. */
+    z.object({ kind: z.literal('COUNT'), quantity: z.number().int().min(0).max(1_000_000), reason: text(500) }),
+  ])
+  .meta({ id: 'StockInput' });
+export const AvailabilityInput = z.object({ inStock: z.boolean() }).meta({ id: 'AvailabilityInput' });
+export const ProductInput = z
+  .object({
+    nameFr: text(200),
+    nameEn: text(200),
+    descriptionFr: optionalText(4000),
+    descriptionEn: optionalText(4000),
+    category: optionalText(80),
+    brand: optionalText(80),
+    tags: z.array(text(40)).max(20).default([]),
+    status: z.enum(PRODUCT_STATUSES).default('DRAFT'),
+    /** Simple product: price and in-stock toggle of its default variant. */
+    priceMinor: minor.optional(),
+    inStock: z.boolean().default(true),
+    /** Products with options: up to 3 option types and their variants. */
+    optionTypes: z.array(OptionTypeInput).max(3).default([]),
+    variants: z.array(VariantInput).max(200).optional(),
+    photoIds: z.array(Id).max(8).default([]),
+    itemClass: optionalText(40),
+    sizeClass: z.enum(SIZE_CLASSES).default('SMALL'),
+    weightGrams: z.number().int().min(0).max(1_000_000).nullable().optional(),
+    ageRestricted: z.boolean().default(false),
+    prescriptionRequired: z.boolean().default(false),
+    prepMinutes: z.number().int().min(0).max(24 * 60).nullable().optional(),
+    modifierGroups: z.array(ModifierGroupInput).max(20).default([]),
+  })
+  .meta({ id: 'ProductInput' });
+/** Product fields only: variants, prices, stock and photos have their own endpoints. priceMinor/inStock still update a simple product's default variant. */
+export const ProductUpdate = patchOf(ProductInput.omit({ variants: true, photoIds: true, optionTypes: true })).meta({ id: 'ProductUpdate' });
+export const ProductPhotosInput = z.object({ photoIds: z.array(Id).max(8) }).meta({ id: 'ProductPhotosInput' });
+export const ProductListQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  category: z.string().max(80).optional(),
+  brand: z.string().max(80).optional(),
+  inStock: z.enum(['true', 'false']).optional(),
+  minPrice: z.coerce.number().int().min(0).optional(),
+  maxPrice: z.coerce.number().int().min(0).optional(),
+  sort: z.enum(['name', 'price_asc', 'price_desc', 'newest']).default('name'),
+  cursor: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+});
+export const ProductList = z
+  .object({ items: z.array(Product), nextCursor: z.number().int().nullable(), facets: z.object({ categories: z.array(z.string()), brands: z.array(z.string()) }) })
+  .meta({ id: 'ProductList' });
+export const PartnerProductQuery = z.object({
+  q: z.string().trim().max(100).optional(),
+  status: z.enum(PRODUCT_STATUSES).optional(),
+  category: z.string().max(80).optional(),
+  lowStock: z.enum(['true', 'false']).optional(),
+  cursor: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+});
+export const PartnerProductList = z.object({ items: z.array(Product), nextCursor: z.number().int().nullable(), total: z.number().int() }).meta({ id: 'PartnerProductList' });
+export const StockMovementDto = z
+  .object({ id: Id, kind: z.string(), delta: z.number().int(), units: z.number().int(), reason: z.string().nullable(), orderId: Id.nullable(), actorId: Id.nullable(), createdAt: z.iso.datetime() })
+  .meta({ id: 'StockMovement' });
+export const PriceHistoryDto = z
+  .object({ id: Id, price: Money, salePrice: Money.nullable(), saleStartsAt: z.iso.datetime().nullable(), saleEndsAt: z.iso.datetime().nullable(), actorId: Id.nullable(), reason: z.string(), createdAt: z.iso.datetime() })
+  .meta({ id: 'PriceHistory' });
+export const StockAlertDto = z
+  .object({ id: Id, variantId: Id, productId: Id, productName: I18nName, sku: z.string(), options: z.record(z.string(), z.string()), quantity: z.number().int(), threshold: z.number().int(), createdAt: z.iso.datetime() })
+  .meta({ id: 'StockAlert' });
+export const ProductReportInput = z
+  .object({ reason: z.enum(['PROHIBITED', 'COUNTERFEIT', 'WRONG_INFO', 'OFFENSIVE', 'PRICE', 'OTHER']), note: optionalText(1000) })
+  .meta({ id: 'ProductReportInput' });
+export const ReportDecisionInput = z.object({ action: z.enum(['DISMISS', 'UNPUBLISH']), reason: text(500) }).meta({ id: 'ReportDecisionInput' });
+export const ModerationDecisionInput = z.object({ decision: z.enum(['APPROVE', 'REJECT']), reason: text(500) }).meta({ id: 'ModerationDecisionInput' });
+export const MediaDecisionInput = ModerationDecisionInput;
+export const PublishInput = z.object({ published: z.boolean(), reason: text(500) }).meta({ id: 'PublishInput' });
+export const StoreCategoryDto = z
+  .object({ key: z.string(), name: I18nName, merchantTypes: z.array(z.enum(MERCHANT_TYPES)), position: z.number().int(), active: z.boolean() })
+  .meta({ id: 'StoreCategory' });
+export const StoreCategoryInput = z
+  .object({
+    key: z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/),
+    nameFr: text(80),
+    nameEn: text(80),
+    merchantTypes: z.array(z.enum(MERCHANT_TYPES)).default([]),
+    position: z.number().int().min(0).max(1000).default(0),
+    active: z.boolean().default(true),
+    reason: text(500),
+  })
+  .meta({ id: 'StoreCategoryInput' });
+export const StaffInput = z
+  .object({
+    phone: text(30),
+    name: optionalText(120),
+    storeIds: z.array(Id).min(1).max(100),
+    permissions: z.array(z.enum(['ORDERS', 'CATALOGUE', 'STOCK', 'PRICES', 'PROMOTIONS', 'FINANCE_VIEW', 'STAFF_ADMIN'])).min(1),
+  })
+  .meta({ id: 'StaffInput' });
+export const StaffUpdate = z
+  .object({ permissions: z.array(z.enum(['ORDERS', 'CATALOGUE', 'STOCK', 'PRICES', 'PROMOTIONS', 'FINANCE_VIEW', 'STAFF_ADMIN'])).min(1) })
+  .meta({ id: 'StaffUpdate' });
+export const BulkPriceInput = z
+  .object({
+    variantIds: z.array(Id).max(5000).optional(),
+    category: z.string().max(80).optional(),
+    mode: z.enum(['PERCENT', 'FIXED']),
+    /** PERCENT: basis points (−5000 = −50 %); FIXED: minor units added (negative lowers). */
+    value: z.number().int().min(-1_000_000_000).max(1_000_000_000),
+    apply: z.boolean().default(false),
+    reason: text(500),
+  })
+  .meta({ id: 'BulkPriceInput' });
+export const BulkStockInput = z
+  .object({
+    rows: z.array(z.object({ variantId: Id.optional(), sku: z.string().max(64).optional(), quantity: z.number().int().min(0).max(1_000_000) })).min(1).max(5000),
+    reason: text(500),
+  })
+  .meta({ id: 'BulkStockInput' });
+export const BulkStatusInput = z.object({ productIds: z.array(Id).min(1).max(5000), status: z.enum(['ACTIVE', 'ARCHIVED']), reason: text(500) }).meta({ id: 'BulkStatusInput' });
 
 // ───────────── Addresses ─────────────
 
@@ -224,7 +423,7 @@ export const AddressRef = z
   .union([z.object({ addressId: Id }), AddressInput])
   .meta({ id: 'AddressRef' });
 
-export const CartItem = z.object({ productId: Id, quantity: z.number().int().min(1).max(99), modifierIds: z.array(Id).max(50).default([]) });
+export const CartItem = z.object({ productId: Id, variantId: Id.optional(), quantity: z.number().int().min(1).max(99), modifierIds: z.array(Id).max(50).default([]) });
 
 export const ParcelInput = z
   .object({
@@ -254,6 +453,8 @@ export const QuoteRequest = z
     tipMinor: minor.default('0'),
     /** Customer confirms being of legal age for age-restricted items (§16.48). */
     ageConfirmed: z.boolean().default(false),
+    /** What to do with a missing item if the customer does not answer in time (§16.15). */
+    missingItemDefault: z.enum(['SUBSTITUTE', 'REMOVE', 'CANCEL']).default('REMOVE'),
   })
   .meta({ id: 'QuoteRequest' });
 
@@ -270,7 +471,14 @@ export const QuoteLine = z
 
 export const SnapshotItem = z
   .object({
+    /** Order lines only. */
+    id: Id.optional(),
     productId: Id,
+    variantId: Id.nullable().optional(),
+    variant: z.object({ sku: z.string(), options: z.array(z.object({ type: I18nName, value: z.string() })) }).nullable().optional(),
+    /** Order lines only: ACTIVE, REMOVED (missing) or SUBSTITUTED. */
+    status: z.enum(['ACTIVE', 'REMOVED', 'SUBSTITUTED']).optional(),
+    replacesItemId: Id.nullable().optional(),
     name: I18nName,
     quantity: z.number().int(),
     unitPrice: Money,
@@ -279,6 +487,7 @@ export const SnapshotItem = z
     ageRestricted: z.boolean(),
     /** Catalogue version the quote was priced on (quotes only). */
     productVersion: z.number().int().optional(),
+    variantVersion: z.number().int().optional(),
   })
   .meta({ id: 'SnapshotItem' });
 
@@ -366,11 +575,41 @@ export const Order = z
     parcel: z.record(z.string(), z.unknown()).nullable(),
     ageCheckRequired: z.boolean(),
     ageChecked: z.boolean(),
+    missingItemDefault: z.enum(['SUBSTITUTE', 'REMOVE', 'CANCEL']),
+    /** Sum of accepted item changes; already included in total. */
+    adjustments: Money,
+    pendingCustomerConfirmation: z.boolean(),
+    changeRequests: z.array(z.lazy(() => ChangeRequestDto)),
     version: z.number().int(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })
   .meta({ id: 'Order' });
+export const ChangeRequestDto = z
+  .object({
+    id: Id,
+    orderItemId: Id,
+    status: z.enum(['PENDING', 'RESOLVED', 'VOID']),
+    substitute: z
+      .object({ productId: Id, variantId: Id, name: I18nName, variant: z.object({ sku: z.string(), options: z.array(z.object({ type: I18nName, value: z.string() })) }).nullable(), quantity: z.number().int(), unitPrice: Money, lineTotal: Money })
+      .nullable(),
+    note: z.string().nullable(),
+    defaultAction: z.enum(['SUBSTITUTE', 'REMOVE', 'CANCEL']),
+    expiresAt: z.iso.datetime(),
+    outcome: z.enum(['SUBSTITUTE', 'REMOVE', 'CANCEL']).nullable(),
+    decidedBy: z.string().nullable(),
+    amountDelta: Money,
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ChangeRequest' });
+export const MissingItemInput = z
+  .object({
+    orderItemId: Id,
+    substitute: z.object({ variantId: Id, quantity: z.number().int().min(1).max(99) }).nullable().optional(),
+    note: optionalText(300),
+  })
+  .meta({ id: 'MissingItemInput' });
+export const ChangeAnswerInput = z.object({ choice: z.enum(['SUBSTITUTE', 'REMOVE', 'CANCEL']) }).meta({ id: 'ChangeAnswerInput' });
 export const OrderList = z.object({ items: z.array(Order), nextCursor: z.string().nullable() }).meta({ id: 'OrderList' });
 export const OrderListQuery = z.object({ cursor: Cursor.optional(), limit: z.coerce.number().int().min(1).max(50).optional() });
 

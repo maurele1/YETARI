@@ -5,6 +5,7 @@ import type { Order, Prisma } from '../../generated/prisma/client';
 import { AssignmentStatus, FulfilmentStatus, PaymentStatus, PrescriptionStatus, type OrderMachine } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RulesService } from '../../rules/rules.service';
+import { StockService } from '../../catalogue/stock.service';
 import { findTransitions, MACHINE_FIELD, TERMINAL_FULFILMENT, type ActorType, type Guard, type Transition } from './transitions';
 
 export interface Actor {
@@ -50,6 +51,7 @@ export class OrderStateService {
     private readonly prisma: PrismaService,
     private readonly rules: RulesService,
     private readonly audit: AuditService,
+    private readonly stock: StockService,
   ) {}
 
   async transition(orderId: string, req: TransitionRequest, tx?: Tx): Promise<Order> {
@@ -107,7 +109,24 @@ export class OrderStateService {
     await tx.orderEvent.create({
       data: { orderId: order.id, machine: req.machine, actorType: req.actor.type, actorId: req.actor.id, fromState: from, toState: req.to, reason: req.reason?.trim() || null },
     });
+    if (req.machine === 'FULFILMENT') return this.stockEffects(tx, updated, req.to);
     return updated;
+  }
+
+  /**
+   * Stock follows the order (§16.15): reserved when PLACED (fails with
+   * OUT_OF_STOCK, rolling the whole change back), sold at handover, released on
+   * cancellation. Open missing-item requests end with the order.
+   */
+  private async stockEffects(tx: Tx, order: Order, to: string): Promise<Order> {
+    if (to === 'PLACED') await this.stock.reserveForOrder(tx, order.id);
+    if (to === 'PICKED_UP' || to === 'COLLECTED') await this.stock.sellForOrder(tx, order.id);
+    if (to === 'CANCELLED') await this.stock.releaseForOrder(tx, order.id, 'ORDER_CANCELLED');
+    if (to === 'CANCELLED' || to === 'FAILED' || to === 'DELIVERED' || to === 'COLLECTED') {
+      const voided = await tx.changeRequest.updateMany({ where: { orderId: order.id, status: 'PENDING' }, data: { status: 'VOID' } });
+      if (voided.count > 0 || order.pendingCustomerConfirmation) return tx.order.update({ where: { id: order.id }, data: { pendingCustomerConfirmation: false } });
+    }
+    return order;
   }
 
   /** Follow-on transitions in the same transaction, each audited as a SYSTEM event. */
