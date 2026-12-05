@@ -697,4 +697,107 @@ const orderRules: RuleDefinition[] = [
   },
 ];
 
-export const RULES: readonly RuleDefinition[] = [...moduleRules, ...appNoticeRules, ...flagRules, ...coreRules, ...orderRules];
+/** Catalogue rules (§16.15): restricted items, sale display, photo uploads, missing items. */
+const ITEM_CLASSES = ['ALCOHOL', 'TOBACCO', 'WEAPONS', 'KNIVES', 'COUNTERFEIT', 'DRUGS', 'UNLICENSED_MEDICINES', 'MEDICINES', 'HAZARDOUS', 'FIREWORKS', 'ADULT', 'LIVE_ANIMALS', 'GAS'];
+const catalogueRules: RuleDefinition[] = [
+  {
+    key: 'catalogue.prohibitedItems',
+    group: 'safety',
+    type: 'list',
+    options: ITEM_CLASSES,
+    maxItems: 20,
+    default: ['WEAPONS', 'COUNTERFEIT', 'DRUGS', 'UNLICENSED_MEDICINES', 'HAZARDOUS', 'FIREWORKS', 'LIVE_ANIMALS'],
+    label: { fr: 'Articles interdits', en: 'Prohibited items' },
+    description: {
+      fr: 'Un produit de ces catégories est refusé à l’enregistrement (§16.15).',
+      en: 'A product in one of these classes is refused when saved (§16.15).',
+    },
+    scopes: ['PLATFORM', 'COUNTRY'],
+    permission: 'catalogue.EDIT',
+    requiresSecondApproval: true,
+  },
+  {
+    key: 'catalogue.restrictedItems',
+    group: 'safety',
+    type: 'list',
+    options: ITEM_CLASSES,
+    maxItems: 20,
+    default: ['ALCOHOL', 'TOBACCO', 'KNIVES', 'MEDICINES', 'ADULT', 'GAS'],
+    label: { fr: 'Articles soumis à validation', en: 'Restricted items' },
+    description: {
+      fr: 'Un produit de ces catégories reste invisible jusqu’à l’approbation d’un administrateur (§16.15).',
+      en: 'A product in one of these classes stays hidden until an admin approves it (§16.15).',
+    },
+    scopes: ['PLATFORM', 'COUNTRY'],
+    permission: 'catalogue.EDIT',
+    requiresSecondApproval: true,
+  },
+  {
+    key: 'catalogue.ageRestrictedItems',
+    group: 'safety',
+    type: 'list',
+    options: ITEM_CLASSES,
+    maxItems: 20,
+    default: ['ALCOHOL', 'TOBACCO', 'ADULT'],
+    label: { fr: 'Articles avec contrôle d’âge', en: 'Age-checked items' },
+    description: {
+      fr: 'Ces produits sont marqués « âge contrôlé » : pièce d’identité vérifiée à la remise (§16.48).',
+      en: 'These products are marked age-restricted: ID checked at handover (§16.48).',
+    },
+    scopes: ['PLATFORM', 'COUNTRY'],
+    permission: 'catalogue.EDIT',
+    requiresSecondApproval: true,
+  },
+  {
+    key: 'catalogue.saleReferenceMinDays',
+    group: 'safety',
+    type: 'integer',
+    default: 7,
+    min: 0,
+    max: 90,
+    unit: { fr: 'jours', en: 'days' },
+    label: { fr: 'Ancien prix affiché : durée minimale', en: 'Previous price shown: minimum days' },
+    description: {
+      fr: '« Avant X, maintenant Y » n’est affiché que si X était le prix depuis au moins ce nombre de jours avant la promotion (§16.15).',
+      en: '"Was X, now Y" is shown only if X was the price for at least this many days before the sale (§16.15).',
+    },
+    scopes: ['PLATFORM', 'COUNTRY'],
+    permission: 'catalogue.EDIT',
+    requiresSecondApproval: false,
+  },
+  {
+    key: 'catalogue.photoMaxBytes',
+    group: 'security',
+    type: 'integer',
+    default: 8_000_000,
+    min: 500_000,
+    max: 15_000_000,
+    unit: { fr: 'octets', en: 'bytes' },
+    label: { fr: 'Taille maximale d’une photo', en: 'Maximum photo size' },
+    description: {
+      fr: 'Taille maximale d’une photo envoyée (avant compression) (§16.15).',
+      en: 'Largest photo accepted for upload, before compression (§16.15).',
+    },
+    scopes: ['PLATFORM'],
+    permission: 'catalogue.EDIT',
+    requiresSecondApproval: false,
+  },
+  {
+    key: 'orders.missingItemResponseTimeout',
+    group: 'orders',
+    type: 'duration',
+    default: 5 * MINUTE,
+    min: MINUTE,
+    max: 30 * MINUTE,
+    label: { fr: 'Délai de réponse : article manquant', en: 'Missing item response time' },
+    description: {
+      fr: 'Sans réponse du client, le choix fait à la commande s’applique (remplacer, retirer ou annuler) (§16.15).',
+      en: 'Without an answer, the choice made at checkout applies (substitute, remove or cancel) (§16.15).',
+    },
+    scopes: GEO,
+    permission: 'operations.EDIT',
+    requiresSecondApproval: false,
+  },
+];
+
+export const RULES: readonly RuleDefinition[] = [...moduleRules, ...appNoticeRules, ...flagRules, ...coreRules, ...orderRules, ...catalogueRules];
