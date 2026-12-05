@@ -27,7 +27,7 @@ export class BulkController {
   async export(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Query() q: unknown, @Res() res: Response) {
     await this.access.check(p, id, 'CATALOGUE');
     const { format } = parse(ExportQuery, q);
-    const name = `catalogue-${id.slice(0, 8)}.${format}`;
+    const name = `catalogue-${id.slice(0, 8)}.${format}`; // not-a-rule: short id in the file name
     res.setHeader('Content-Disposition', `attachment; filename="${name}"`);
     if (format === 'xlsx') {
       res.setHeader('Content-Type', XLSX);

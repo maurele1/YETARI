@@ -135,7 +135,7 @@ const bool = (v: string | undefined): boolean | null => {
 const isoOrNull = (v: string | undefined): string | null | false => {
   const s = (v ?? '').trim();
   if (!s) return null;
-  const d = new Date(s.length === 10 ? `${s}T00:00:00Z` : s);
+  const d = new Date(s.length === 10 ? `${s}T00:00:00Z` : s); // not-a-rule: length of a YYYY-MM-DD date
   return Number.isNaN(d.getTime()) ? false : d.toISOString();
 };
 
@@ -244,7 +244,7 @@ export class BulkService {
     if (missing.length) throw badRequest('IMPORT_COLUMNS_MISSING', { columns: missing });
     if (data.length > MAX_IMPORT_ROWS) throw badRequest('IMPORT_TOO_MANY_ROWS', { max: MAX_IMPORT_ROWS });
     const rows = data.map((cells, i) => {
-      const r: Row = { line: i + 2 };
+      const r: Row = { line: i + 2 }; // not-a-rule: spreadsheet line number (header is line 1)
       names.forEach((n, j) => {
         if ((COLUMNS as readonly string[]).includes(n)) r[n as Column] = (cells[j] ?? '').trim().replace(/^'(?=[=+\-@])/, '');
       });

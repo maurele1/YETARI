@@ -1248,12 +1248,14 @@ model OrderItem {
   options        Json
   lineTotalMinor BigInt
   ageRestricted  Boolean         @default(false)
+  /// Line order within the order: cart order, then accepted substitutes.
+  position       Int
   order          Order           @relation(fields: [orderId], references: [id])
   replacesItem   OrderItem?      @relation("Substitution", fields: [replacesItemId], references: [id])
   replacedBy     OrderItem[]     @relation("Substitution")
   changeRequests ChangeRequest[]
 
-  @@index([orderId])
+  @@unique([orderId, position])
 }
 
 /// Append-only audit of every state-machine transition (§5.6).

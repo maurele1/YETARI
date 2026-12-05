@@ -188,9 +188,11 @@ export class ChangeRequestsService implements OnModuleInit, OnModuleDestroy {
       } else {
         await this.closeMissing(tx, order, item, 'ITEM_SUBSTITUTED');
         await tx.orderItem.update({ where: { id: item.id }, data: { status: 'SUBSTITUTED' } });
+        const last = await tx.orderItem.aggregate({ where: { orderId: order.id }, _max: { position: true } });
         await tx.orderItem.create({
           data: {
             orderId: order.id,
+            position: (last._max.position ?? 0) + 1,
             productId: sub.productId,
             variantId: sub.variantId,
             variant: sub.variant as unknown as Prisma.InputJsonValue,

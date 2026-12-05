@@ -16,7 +16,7 @@ const ORDER_NUMBER_RADIX = 36; // not-a-rule: display format
 export type OrderWithItems = Order & { items: OrderItem[]; changeRequests?: ChangeRequest[] };
 
 /** What presenting an order needs. */
-export const orderInclude = { items: { orderBy: { id: 'asc' } }, changeRequests: { orderBy: { createdAt: 'asc' } } } satisfies Prisma.OrderInclude;
+export const orderInclude = { items: { orderBy: { position: 'asc' } }, changeRequests: { orderBy: { createdAt: 'asc' } } } satisfies Prisma.OrderInclude;
 
 const money = (amountMinor: bigint, currency: string) => ({ amountMinor: amountMinor.toString(), currency });
 
@@ -137,7 +137,8 @@ export class OrdersService {
             dropoffZoneId: quote.dropoffZoneId,
             ageCheckRequired: quote.ageRestricted,
             items: {
-              create: items.map((i) => ({
+              create: items.map((i, position) => ({
+                position,
                 productId: i.productId,
                 variantId: i.variantId ?? null,
                 variant: (i.variant as unknown as Prisma.InputJsonValue) ?? Prisma.DbNull,

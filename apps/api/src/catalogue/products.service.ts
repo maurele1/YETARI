@@ -249,7 +249,7 @@ export class ProductsService {
       ...(q.status ? { status: q.status } : {}),
       ...(q.category ? { category: q.category } : {}),
       ...(q.q
-        ? { OR: [{ nameFr: { contains: q.q, mode: 'insensitive' } }, { nameEn: { contains: q.q, mode: 'insensitive' } }, { variants: { some: { OR: [{ sku: { contains: q.q, mode: 'insensitive' } }, { barcode: q.q }] } } }] }
+        ? { OR: [{ nameFr: { contains: q.q, mode: 'insensitive' } }, { nameEn: { contains: q.q, mode: 'insensitive' } }, { brand: { contains: q.q, mode: 'insensitive' } }, { variants: { some: { OR: [{ sku: { contains: q.q, mode: 'insensitive' } }, { barcode: q.q }] } } }] }
         : {}),
       ...(q.lowStock === 'true' ? { variants: { some: { alerts: { some: { resolvedAt: null } } } } } : {}),
     };

@@ -36,7 +36,8 @@ ADD COLUMN     "missingItemDefault" "MissingItemAction" NOT NULL DEFAULT 'REMOVE
 ALTER TABLE "OrderItem" ADD COLUMN     "replacesItemId" UUID,
 ADD COLUMN     "status" "OrderItemStatus" NOT NULL DEFAULT 'ACTIVE',
 ADD COLUMN     "variant" JSONB,
-ADD COLUMN     "variantId" UUID;
+ADD COLUMN     "variantId" UUID,
+ADD COLUMN     "position" INTEGER;
 
 -- AlterTable
 ALTER TABLE "Product" ADD COLUMN     "brand" TEXT,
@@ -318,6 +319,11 @@ SELECT gen_random_uuid(), v."id", v."priceMinor", 'migrated' FROM "Variant" v;
 -- ChangeRequest, §2A.5–6). The old guard is replaced; the one-off variant fill runs in between.
 DROP TRIGGER "OrderItem_append_only" ON "OrderItem";
 UPDATE "OrderItem" oi SET "variantId" = v."id" FROM "Variant" v WHERE v."productId" = oi."productId" AND v."isDefault";
+-- Existing lines keep the order they were written in.
+UPDATE "OrderItem" oi SET "position" = n.pos FROM (SELECT "id", (row_number() OVER (PARTITION BY "orderId" ORDER BY ctid))::int - 1 AS pos FROM "OrderItem") n WHERE n."id" = oi."id";
+ALTER TABLE "OrderItem" ALTER COLUMN "position" SET NOT NULL;
+DROP INDEX "OrderItem_orderId_idx";
+CREATE UNIQUE INDEX "OrderItem_orderId_position_key" ON "OrderItem"("orderId", "position");
 CREATE FUNCTION yetari_order_item_guard() RETURNS trigger AS $$
 BEGIN
   IF TG_OP = 'DELETE' THEN
