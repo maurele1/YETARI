@@ -211,6 +211,8 @@ export function createAuthClient(o: AuthClientOptions) {
       });
       return finish(r);
     },
+    /** Any signed-in JSON call (refreshes once on 401, like the calls above). */
+    request: <T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) => authed<T>(method, path, body),
     me: () => authed<Me>('GET', '/v1/me'),
     updateMe: (patch: { preferredLanguage?: string; displayName?: string; marketingConsent?: boolean }) => authed<PublicUser>('PATCH', '/v1/me', patch),
     legalStatus: () => authed<{ pending: string[]; current: LegalDoc[]; accepted: (LegalRef & { acceptedAt: string })[] }>('GET', '/v1/me/legal'),
