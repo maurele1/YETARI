@@ -83,7 +83,7 @@ export class ChangeRequestsService implements OnModuleInit, OnModuleDestroy {
 
   /** The merchant marks an item missing, optionally with a substitute from the same store. */
   async markMissing(order: Order, input: z.infer<typeof MissingItemInput>, actor: Actor) {
-    return this.prisma.$transaction(async (tx) => {
+    const r = await this.prisma.$transaction(async (tx) => {
       const o = await this.lockOrder(tx, order.id);
       if (!MISSING_ALLOWED_FROM.includes(o.fulfilmentStatus)) throw conflict('TRANSITION_NOT_ALLOWED', { from: o.fulfilmentStatus });
       const item = await tx.orderItem.findUnique({ where: { id: input.orderItemId } });
@@ -114,6 +114,13 @@ export class ChangeRequestsService implements OnModuleInit, OnModuleDestroy {
       await tx.orderEvent.create({ data: { orderId: o.id, machine: 'FULFILMENT', actorType: actor.type, actorId: actor.id, fromState: o.fulfilmentStatus, toState: o.fulfilmentStatus, reason: substitute ? 'ITEM_MISSING_SUBSTITUTE_PROPOSED' : 'ITEM_MISSING' } });
       return presentChangeRequest(cr, o.currency);
     });
+    await this.announce(order.id, 'CHANGE_REQUEST');
+    return r;
+  }
+
+  private async announce(orderId: string, change: string) {
+    const o = await this.prisma.order.findUnique({ where: { id: orderId } });
+    if (o) this.state.announce(o, change);
   }
 
   private async substituteSnapshot(tx: Tx, o: Order, variantId: string, quantity: number): Promise<SubstituteSnapshot> {
@@ -140,7 +147,7 @@ export class ChangeRequestsService implements OnModuleInit, OnModuleDestroy {
 
   /** The customer's answer. */
   async answer(order: Order, id: string, choice: MissingItemAction, customerId: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const r = await this.prisma.$transaction(async (tx) => {
       await this.lockOrder(tx, order.id);
       const cr = await tx.changeRequest.findUnique({ where: { id } });
       if (!cr || cr.orderId !== order.id) throw notFound('CHANGE_REQUEST_NOT_FOUND');
@@ -149,6 +156,8 @@ export class ChangeRequestsService implements OnModuleInit, OnModuleDestroy {
       if (choice === 'SUBSTITUTE' && !cr.substitute) throw badRequest('SUBSTITUTE_INVALID');
       return this.resolve(tx, cr, choice, { type: 'CUSTOMER', id: customerId });
     });
+    await this.announce(order.id, 'CHANGE_RESOLVED');
+    return r;
   }
 
   /** Applies the default action to every request past its deadline. */
@@ -164,6 +173,7 @@ export class ChangeRequestsService implements OnModuleInit, OnModuleDestroy {
           await this.resolve(tx, cr, cr.defaultAction, { type: 'SYSTEM', id: null });
           n++;
         })
+        .then(() => this.announce(d.orderId, 'CHANGE_RESOLVED'))
         .catch((e) => this.log.warn(`change request ${d.id}: ${String(e)}`));
     }
     return n;

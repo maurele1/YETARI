@@ -119,7 +119,7 @@ export class OrdersController {
     const input = parse(TransitionInput, body);
     const o = await this.orders.get(id);
     const actor = this.orders.actorFor(p, o, input.as);
-    await this.orders.transitionAs(o.id, { machine: input.machine, to: input.to, actor, reason: input.reason ?? null, expectedVersion: input.version });
+    await this.orders.transitionAs(o.id, { machine: input.machine, to: input.to, actor, reason: input.reason ?? null, expectedVersion: input.version, prepMinutes: input.prepMinutes });
     return presentOrder(await this.orders.get(id));
   }
 

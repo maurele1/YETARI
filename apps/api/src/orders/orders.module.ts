@@ -14,6 +14,9 @@ import { AuthModule } from '../auth/auth.module';
 import { ReadinessService } from '../catalogue/readiness.service';
 import { PricingModule } from '../pricing/pricing.module';
 import { RulesModule } from '../rules/rules.module';
+import { LiveModule } from '../live/live.module';
+import { HandoverService } from './handover.service';
+import { OrderEvents } from './order-events';
 import { IdempotencyService } from './idempotency.service';
 import { AddressCheckController, AddressesController, AdminOrdersController, OrdersController, QuotesController } from './orders.controller';
 import { OrdersService } from './orders.service';
@@ -22,9 +25,9 @@ import { OrderStateService } from './state/order-state.service';
 
 /** Catalogue, stock, addresses, quotes and orders (steps 1.4–1.5). */
 @Module({
-  imports: [RulesModule, PricingModule, AuthModule],
+  imports: [RulesModule, PricingModule, AuthModule, LiveModule],
   controllers: [PublicCatalogueController, PartnerStoresController, AdminCatalogueController, PartnerCatalogueController, AdminCatalogueModerationController, BulkController, AddressesController, AddressCheckController, QuotesController, OrdersController, AdminOrdersController],
-  providers: [CatalogueService, ProductsService, StockService, ChangeRequestsService, ModerationService, MerchantStaffService, BulkService, ReadinessService, AddressesService, QuoteService, IdempotencyService, OrderStateService, OrdersService],
-  exports: [OrderStateService, OrdersService, QuoteService, CatalogueService],
+  providers: [CatalogueService, ProductsService, StockService, ChangeRequestsService, ModerationService, MerchantStaffService, BulkService, ReadinessService, AddressesService, QuoteService, IdempotencyService, OrderStateService, OrdersService, OrderEvents, HandoverService],
+  exports: [OrderStateService, OrdersService, QuoteService, CatalogueService, ProductsService, OrderEvents, HandoverService, StockService],
 })
 export class OrdersModule {}

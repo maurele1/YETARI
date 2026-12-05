@@ -173,6 +173,25 @@ export class GeoRepository {
     return new Map(rows.map((r) => [r.id, { lat: r.lat, lng: r.lng }]));
   }
 
+  /** Rider position (§9, §12.3): keeps only the newest fix; an older batched point never overwrites a newer one. */
+  async setRiderLocation(userId: string, p: LatLng, accuracyMeters: number | null, at: Date, db: Db = this.prisma): Promise<boolean> {
+    assertLatLng(p);
+    const n = await db.$executeRaw`
+      UPDATE "RiderPresence"
+      SET "location" = ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326)::geography,
+          "accuracyMeters" = ${accuracyMeters}, "locationAt" = ${at}, "updatedAt" = now()
+      WHERE "userId" = ${userId}::uuid AND ("locationAt" IS NULL OR "locationAt" < ${at})`;
+    return n > 0;
+  }
+
+  async riderLocations(userIds: readonly string[], db: Db = this.prisma): Promise<Map<string, LatLng>> {
+    if (userIds.length === 0) return new Map();
+    const rows = await db.$queryRaw<Array<{ id: string; lat: number; lng: number }>>`
+      SELECT "userId" AS "id", ST_Y("location"::geometry) AS "lat", ST_X("location"::geometry) AS "lng"
+      FROM "RiderPresence" WHERE "userId" = ANY(${[...userIds]}::uuid[]) AND "location" IS NOT NULL`;
+    return new Map(rows.map((r) => [r.id, { lat: r.lat, lng: r.lng }]));
+  }
+
   /** Smallest pricing neighbourhood covering the point (§16.16), or null. */
   async neighbourhoodAt(point: LatLng, cityId: string, db: Db = this.prisma): Promise<ZoneRow | null> {
     const zones = await this.zonesCovering(point, { cityId, kinds: ['NEIGHBOURHOOD'] }, db);

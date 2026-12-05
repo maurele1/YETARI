@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { EmailProvider, OutgoingMessage, SmsProvider, WhatsAppProvider } from './messaging.types';
+import type { EmailProvider, OutgoingMessage, PushProvider, SmsProvider, WhatsAppProvider } from './messaging.types';
 
 const KEEP = 200; // not-a-rule: size of the in-memory dev outbox
 
@@ -9,7 +9,7 @@ const KEEP = 200; // not-a-rule: size of the in-memory dev outbox
  * Logs show only the template and a masked destination, never the content.
  */
 @Injectable()
-export class MockOutbox implements SmsProvider, WhatsAppProvider, EmailProvider {
+export class MockOutbox implements SmsProvider, WhatsAppProvider, EmailProvider, PushProvider {
   private readonly logger = new Logger('MockOutbox');
   private readonly messages: (OutgoingMessage & { at: string })[] = [];
 
@@ -21,6 +21,10 @@ export class MockOutbox implements SmsProvider, WhatsAppProvider, EmailProvider 
   }
   async sendEmail(to: string, subject: string, body: string) {
     this.push({ channel: 'EMAIL', to, subject, body, template: 'email' });
+  }
+
+  async sendPush(token: string, title: string, body: string, data: Record<string, string>) {
+    this.push({ channel: 'PUSH', to: token, subject: title, body, template: data.kind ?? 'push' });
   }
 
   private push(m: OutgoingMessage) {

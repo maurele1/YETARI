@@ -5,7 +5,7 @@ import { SERVER_ENV } from '../infra/tokens';
 import { RulesModule } from '../rules/rules.module';
 import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
-import { LocalMediaStorage, MEDIA_STORAGE, S3MediaStorage, type MediaStorage } from './storage';
+import { LocalMediaStorage, LocalPrivateStorage, MEDIA_STORAGE, PRIVATE_STORAGE, S3MediaStorage, S3PrivateStorage, type MediaStorage, type PrivateStorage } from './storage';
 
 @Global()
 @Module({
@@ -25,9 +25,17 @@ import { LocalMediaStorage, MEDIA_STORAGE, S3MediaStorage, type MediaStorage } f
             )
           : new LocalMediaStorage(env.MEDIA_LOCAL_DIR, env.MEDIA_PUBLIC_URL ?? `http://localhost:${env.API_PORT}/v1/media/files`),
     },
+    {
+      provide: PRIVATE_STORAGE,
+      inject: [SERVER_ENV],
+      useFactory: (env: ServerEnv): PrivateStorage =>
+        env.MEDIA_STORAGE === 's3'
+          ? new S3PrivateStorage(env.S3_ENDPOINT as string, env.S3_PRIVATE_BUCKET as string, { accessKeyId: env.S3_ACCESS_KEY_ID as string, secretAccessKey: env.S3_SECRET_ACCESS_KEY as string, region: env.S3_REGION })
+          : new LocalPrivateStorage(env.PRIVATE_FILES_LOCAL_DIR),
+    },
     MediaService,
     StoreAccess,
   ],
-  exports: [MediaService, StoreAccess, MEDIA_STORAGE],
+  exports: [MediaService, StoreAccess, MEDIA_STORAGE, PRIVATE_STORAGE],
 })
 export class MediaModule {}

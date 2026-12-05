@@ -96,12 +96,14 @@ export class CatalogueService {
    * open now, at least one active in-stock product, and delivery or pickup
    * switched on in the store's zone.
    */
-  async listStores(q: { city: string; category?: string; type?: StoreRow['merchant']['type']; cursor?: string; limit?: number }, at: Date = new Date()) {
+  async listStores(q: { city: string; category?: string; type?: StoreRow['merchant']['type']; fulfilment?: 'DELIVERY' | 'PICKUP'; ids?: readonly string[]; cursor?: string; limit?: number }, at: Date = new Date()) {
     const timeZone = await this.timeZoneOfCity(q.city);
     const take = q.limit ?? DEFAULT_PAGE;
     const rows = await this.prisma.store.findMany({
       where: {
         cityId: q.city,
+        ...(q.ids ? { id: { in: [...q.ids] } } : {}),
+        ...(q.fulfilment === 'DELIVERY' ? { deliveryEnabled: true } : q.fulfilment === 'PICKUP' ? { pickupEnabled: true } : {}),
         archivedAt: null,
         status: { in: ['OPEN', 'BUSY'] },
         category: q.category,
@@ -124,6 +126,7 @@ export class CatalogueService {
       const delivery = s.deliveryEnabled && (await this.readiness.check(type, 'DELIVERY', place, at)).modulesOff.length === 0;
       const pickup = s.pickupEnabled && (await this.readiness.check(type, 'PICKUP', place, at)).available;
       if (!delivery && !pickup) continue;
+      if ((q.fulfilment === 'DELIVERY' && !delivery) || (q.fulfilment === 'PICKUP' && !pickup)) continue;
       items.push({ ...this.presentStore(s, locations.get(s.id) as LatLng, timeZone, at), deliveryEnabled: delivery, pickupEnabled: pickup });
     }
     return { items, nextCursor: rows.length > take ? (page[page.length - 1]?.id ?? null) : null };

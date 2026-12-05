@@ -16,6 +16,7 @@ import { SessionService } from '../auth/session.service';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Ack = { ok: true } | { ok: false; code: string };
+export type ChannelCheck = (p: Principal, parts: string[]) => Promise<boolean>;
 
 /**
  * Live updates (Socket.IO, §11). Every connection is authenticated with the
@@ -23,15 +24,34 @@ type Ack = { ok: true } | { ok: false; code: string };
  * same rules as REST (§2A.2, §10.1). Revoking a session (logout everywhere,
  * suspension, removal) disconnects its sockets at once.
  *
- * Channels so far: `user:<id>` (own only), `admin:rules:<country>` and
- * `admin:team` (staff permissions in scope). Orders, offers and tracking
- * channels arrive with their modules and follow the same check.
+ * Channels: `user:<id>` (own only), `admin:rules:<country>` and
+ * `admin:team` (staff permissions in scope), and channels modules register
+ * (`order:<id>`, `store:<id>:orders`, `admin:orders:<city>`) with the same
+ * check as their REST routes.
  */
 @WebSocketGateway({ namespace: '/live' })
 export class LiveGateway implements OnGatewayConnection, OnModuleInit, OnModuleDestroy {
   @WebSocketServer() private server!: Server;
   private readonly logger = new Logger('LiveGateway');
   private unsubscribe: (() => void) | null = null;
+  private readonly checks = new Map<string, ChannelCheck>();
+
+  /** Modules add their channels (e.g. `order:<id>`) with the same permission check as their REST routes. */
+  registerChannel(kind: string, check: ChannelCheck) {
+    this.checks.set(kind, check);
+  }
+
+  private async allowed(p: Principal, channel: string): Promise<boolean> {
+    if (authorised(p, channel)) return true;
+    const [kind, ...rest] = channel.split(':');
+    const check = kind ? this.checks.get(kind) : undefined;
+    if (!check || rest.some((x) => x.length === 0)) return false;
+    try {
+      return await check(p, rest);
+    } catch {
+      return false;
+    }
+  }
 
   constructor(
     private readonly sessions: SessionService,
@@ -81,7 +101,7 @@ export class LiveGateway implements OnGatewayConnection, OnModuleInit, OnModuleD
       return { ok: false, code: e instanceof AppError ? e.code : 'UNAUTHENTICATED' };
     }
     const channel = typeof body?.channel === 'string' ? body.channel : '';
-    if (!authorised(p, channel)) return { ok: false, code: 'FORBIDDEN' };
+    if (!(await this.allowed(p, channel))) return { ok: false, code: 'FORBIDDEN' };
     await socket.join(channel);
     return { ok: true };
   }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MatrixImportBody, MatrixSaveBody, PriceChangeBody, ReasonBody, SimulateBody, ZoneCreateBody, ZoneImportBody, ZoneUpdateBody } from './admin-schemas';
+import * as D from './delivery-schemas';
 import * as S from './schemas';
 
 /**
@@ -144,6 +145,33 @@ export const ROUTES: Record<string, Operation> = {
   'POST /v1/orders/:id/age-check': { summary: 'Record the ID check at handover (§16.48)', tag: 'orders', body: S.AgeCheckInput, response: S.Order, status: 200 },
   'POST /v1/orders/:id/missing-items': { summary: 'Merchant: an item is missing, with an optional substitute (§16.15)', tag: 'orders', body: S.MissingItemInput, response: S.ChangeRequestDto },
   'POST /v1/orders/:id/change-requests/:crId/answer': { summary: 'Customer: accept the substitute, remove the item or cancel', tag: 'orders', body: S.ChangeAnswerInput, response: S.Order, status: 200 },
+  // ───────────── Delivery interfaces (step 1.6) ─────────────
+  'GET /v1/orders/:id/handover-code': { summary: 'Customer: my delivery or pickup code (§10.3)', tag: 'orders', response: D.HandoverCodeDto },
+  'POST /v1/orders/:id/handover': { summary: 'Check the customer\'s code at the counter or the door, then finish the order (§10.3)', tag: 'orders', body: D.HandoverInput, response: D.HandoverResultDto, status: 200 },
+  'GET /v1/orders/:id/tracking': { summary: 'Status history and the rider\'s last position time (§12.1)', tag: 'orders', response: D.Tracking },
+  'GET /v1/orders/:id/reorder': { summary: 'The cart of a past order, to quote again (§16.9)', tag: 'orders', response: D.Reorder },
+  'GET /v1/orders/:id/proof-photo': { summary: 'Proof-of-delivery photo (private, §16.9)', tag: 'orders', response: 'file' },
+  'GET /v1/catalogue/search': { summary: 'Search stores and items, accent-insensitive (§16.9)', tag: 'catalogue', public: true, query: D.SearchQuery, response: D.SearchResult },
+  'GET /v1/me/favourites': { summary: 'My favourite stores that are open now', tag: 'account', queryNames: ['city'], response: { arrayOf: S.StoreSummary } },
+  'PUT /v1/me/favourites/:storeId': { summary: 'Add a favourite store', tag: 'account', response: object },
+  'DELETE /v1/me/favourites/:storeId': { summary: 'Remove a favourite store', tag: 'account', response: object },
+  'PUT /v1/me/push-devices': { summary: 'Register this phone for push notifications', tag: 'account', body: D.PushDeviceInput, response: 'none', status: 204 },
+  'DELETE /v1/me/push-devices/:token': { summary: 'Stop push notifications on this phone', tag: 'account', response: 'none', status: 204 },
+  'GET /v1/rider/status': { summary: 'Rider: availability, position time, active job and offers', tag: 'rider', response: D.RiderStatus },
+  'PUT /v1/rider/availability': { summary: 'Rider: go online or offline', tag: 'rider', body: D.RiderAvailabilityInput, response: D.RiderStatus },
+  'POST /v1/rider/locations': { summary: 'Rider: positions, batched with their own time (§12.3)', tag: 'rider', body: D.RiderLocationsInput, response: object, status: 200 },
+  'POST /v1/rider/offers/:id/accept': { summary: 'Rider: accept an offer (atomic, §9)', tag: 'rider', response: D.RiderJob, status: 200 },
+  'POST /v1/rider/offers/:id/reject': { summary: 'Rider: reject an offer', tag: 'rider', response: 'none', status: 204 },
+  'GET /v1/rider/jobs/:orderId': { summary: 'Rider: one of my jobs', tag: 'rider', response: D.RiderJob },
+  'POST /v1/rider/jobs/:orderId/pickup': { summary: 'Rider: picked up at the store', tag: 'rider', body: object, response: D.RiderJob, status: 200 },
+  'POST /v1/rider/jobs/:orderId/deliver': { summary: 'Rider: the customer\'s code at the door (§10.3)', tag: 'rider', body: object, response: D.HandoverResultDto, status: 200 },
+  'POST /v1/rider/jobs/:orderId/fail': { summary: 'Rider: delivery not possible, with a reason', tag: 'rider', body: D.FailInput, response: D.RiderJob, status: 200 },
+  'POST /v1/rider/jobs/:orderId/cash-collected': { summary: 'Rider: cash collected (only if cash on delivery is on, §7.9)', tag: 'rider', response: D.RiderJob, status: 200 },
+  'POST /v1/rider/jobs/:orderId/proof-photo': { summary: 'Rider: proof-of-delivery photo (raw image body)', tag: 'rider', body: 'binary', response: D.RiderJob, status: 200 },
+  'GET /v1/admin/live-orders': { summary: 'Live orders of a city with store, rider and pending offer', tag: 'admin', query: D.AdminOrderQuery, response: D.AdminOrderList },
+  'GET /v1/admin/riders': { summary: 'Riders of a city with availability and last position time', tag: 'admin', queryNames: ['city'], response: { arrayOf: D.AdminRider } },
+  'POST /v1/admin/orders/:id/dispatch': { summary: 'Offer an order to a rider by hand, with a reason (§9)', tag: 'admin', body: D.DispatchInput, response: D.AdminOrderRow },
+  'POST /v1/admin/orders/:id/release': { summary: 'Take an order back from a rider before pickup, with a reason', tag: 'admin', body: D.ReleaseInput, response: S.Order, status: 200 },
 
   // ───────────── Admin: catalogue ─────────────
   'GET /v1/admin/merchants': { summary: 'Merchants', tag: 'admin-catalogue', queryNames: ['country'], response: object },

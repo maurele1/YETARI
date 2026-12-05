@@ -1,4 +1,4 @@
-export type Channel = 'SMS' | 'WHATSAPP' | 'EMAIL';
+export type Channel = 'SMS' | 'WHATSAPP' | 'EMAIL' | 'PUSH';
 
 export interface OutgoingMessage {
   channel: Channel;
@@ -22,6 +22,12 @@ export interface EmailProvider {
   sendEmail(to: string, subject: string, body: string): Promise<void>;
 }
 
+/** Push to a phone (Expo push tokens, §11). Data is a small hint; apps refetch from REST. */
+export interface PushProvider {
+  sendPush(token: string, title: string, body: string, data: Record<string, string>): Promise<void>;
+}
+
 export const SMS_PROVIDER = Symbol('SMS_PROVIDER');
+export const PUSH_PROVIDER = Symbol('PUSH_PROVIDER');
 export const WHATSAPP_PROVIDER = Symbol('WHATSAPP_PROVIDER');
 export const EMAIL_PROVIDER = Symbol('EMAIL_PROVIDER');

@@ -55,6 +55,9 @@ export const serverEnvSchema = z.object({
   S3_ENDPOINT: z.string().url().optional(),
   S3_REGION: z.string().default('us-east-1'),
   S3_PUBLIC_BUCKET: z.string().optional(),
+  /** Private files (proof-of-delivery photos, §10.4): never public; read only through the API. */
+  S3_PRIVATE_BUCKET: z.string().optional(),
+  PRIVATE_FILES_LOCAL_DIR: z.string().default('.private-files'),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   /** Number of reverse proxies in front of the API, so the client IP used for limits is correct. */
@@ -89,6 +92,9 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
     !(parsed.data.S3_ENDPOINT && parsed.data.S3_PUBLIC_BUCKET && parsed.data.S3_ACCESS_KEY_ID && parsed.data.S3_SECRET_ACCESS_KEY && parsed.data.MEDIA_PUBLIC_URL)
   ) {
     throw new Error('MEDIA_STORAGE=s3 requires S3_ENDPOINT, S3_PUBLIC_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY and MEDIA_PUBLIC_URL');
+  }
+  if (parsed.data.MEDIA_STORAGE === 's3' && !parsed.data.S3_PRIVATE_BUCKET) {
+    throw new Error('MEDIA_STORAGE=s3 requires S3_PRIVATE_BUCKET for private files');
   }
   if (parsed.data.MAPS_PROVIDER === 'osrm' && !parsed.data.MAPS_OSRM_URL) {
     throw new Error('MAPS_PROVIDER=osrm requires MAPS_OSRM_URL');

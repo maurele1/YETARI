@@ -71,8 +71,8 @@ export class CryptoService {
   }
 
   /** Numeric one-time code from the CSPRNG, uniform over all values. */
-  otpCode(): string {
-    return String(randomInt(0, DECIMAL ** OTP_DIGITS)).padStart(OTP_DIGITS, '0');
+  otpCode(digits: number = OTP_DIGITS): string {
+    return String(randomInt(0, DECIMAL ** digits)).padStart(digits, '0');
   }
 
   async hashPin(pin: string): Promise<string> {
