@@ -484,7 +484,7 @@ export class BulkService {
 
   /** % (basis points, rounded half-up once per variant) or a fixed amount; preview first, then apply. */
   async price(storeId: string, input: z.infer<typeof BulkPriceInput>, actor: Actor) {
-    if (!input.variantIds?.length && input.category === undefined) throw badRequest('BULK_TARGET_REQUIRED');
+    if (!input.all && !input.variantIds?.length && input.category === undefined) throw badRequest('BULK_TARGET_REQUIRED');
     const variants = await this.prisma.variant.findMany({
       where: { storeId, archivedAt: null, ...(input.variantIds?.length ? { id: { in: input.variantIds } } : {}), ...(input.category !== undefined ? { product: { category: input.category } } : {}) },
       include: { product: { select: { nameFr: true, nameEn: true } } },

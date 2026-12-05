@@ -9,6 +9,13 @@ export const COOKIE = {
   lang: 'yetari_lang',
 } as const;
 
+/** YETARI Partner web portal: its own session (app "partner"), separate from staff sign-in. */
+export const PARTNER_COOKIE = {
+  access: 'yetari_p_at',
+  accessExpires: 'yetari_p_at_exp',
+  refresh: 'yetari_p_rt',
+} as const;
+
 export interface Tokens {
   accessToken: string;
   accessExpiresAt: string;
@@ -35,6 +42,19 @@ export async function saveSession(t: Tokens): Promise<void> {
   jar.set(COOKIE.access, t.accessToken, cookieOptions(refreshExp));
   jar.set(COOKIE.accessExpires, String(new Date(t.accessExpiresAt).getTime()), cookieOptions(refreshExp));
   jar.set(COOKIE.refresh, t.refreshToken, cookieOptions(refreshExp));
+}
+
+export async function savePartnerSession(t: Tokens): Promise<void> {
+  const jar = await cookies();
+  const refreshExp = new Date(t.refreshExpiresAt);
+  jar.set(PARTNER_COOKIE.access, t.accessToken, cookieOptions(refreshExp));
+  jar.set(PARTNER_COOKIE.accessExpires, String(new Date(t.accessExpiresAt).getTime()), cookieOptions(refreshExp));
+  jar.set(PARTNER_COOKIE.refresh, t.refreshToken, cookieOptions(refreshExp));
+}
+
+export async function clearPartnerSession(): Promise<void> {
+  const jar = await cookies();
+  for (const name of Object.values(PARTNER_COOKIE)) jar.delete(name);
 }
 
 export async function clearSession(): Promise<void> {

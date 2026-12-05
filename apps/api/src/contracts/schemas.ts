@@ -205,6 +205,22 @@ export const StoreInput = z.object({
   hideOutOfStock: z.boolean().default(false),
 }).meta({ id: 'StoreInput' });
 export const StoreUpdate = patchOf(StoreInput.omit({ cityId: true })).extend({ reason: text(500) }).meta({ id: 'StoreUpdate' });
+/** What the merchant edits on its own store page; name, category, location and zones stay with the platform team. */
+export const PartnerStoreUpdate = StoreUpdate.pick({
+  descriptionFr: true,
+  descriptionEn: true,
+  returnPolicyFr: true,
+  returnPolicyEn: true,
+  returnWindowDays: true,
+  minimumOrderMinor: true,
+  hideOutOfStock: true,
+  logoId: true,
+  coverId: true,
+  phone: true,
+  landmark: true,
+  avgPrepMinutes: true,
+  reason: true,
+}).meta({ id: 'PartnerStoreUpdate' });
 export const StoreHoursInput = z.object({ hours: z.array(OpeningHours).max(50), reason: text(500) }).meta({ id: 'StoreHoursInput' });
 export const StoreExceptionInput = StoreException.extend({ reason: text(500) }).meta({ id: 'StoreExceptionInput' });
 export const StoreStatusInput = z.object({ status: z.enum(STORE_STATUSES), busyExtraMinutes: z.number().int().min(0).max(240).optional(), reason: optionalText(500) }).meta({ id: 'StoreStatusInput' });
@@ -358,6 +374,8 @@ export const BulkPriceInput = z
   .object({
     variantIds: z.array(Id).max(5000).optional(),
     category: z.string().max(80).optional(),
+    /** Every active variant of the store (instead of ids or a category). */
+    all: z.boolean().default(false),
     mode: z.enum(['PERCENT', 'FIXED']),
     /** PERCENT: basis points (−5000 = −50 %); FIXED: minor units added (negative lowers). */
     value: z.number().int().min(-1_000_000_000).max(1_000_000_000),

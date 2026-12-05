@@ -88,7 +88,7 @@ export const ROUTES: Record<string, Operation> = {
   'PATCH /v1/partner/merchants/:id/staff/:membershipId': { summary: 'Change a staff member’s permissions', tag: 'partner', body: S.StaffUpdate, response: object },
   'DELETE /v1/partner/merchants/:id/staff/:membershipId': { summary: 'Remove a staff member (applies at once)', tag: 'partner', body: ReasonBody, response: 'none', status: 204 },
   'GET /v1/partner/stores/:id': { summary: 'My store page, including hidden products', tag: 'partner', response: S.StoreDetail },
-  'PATCH /v1/partner/stores/:id': { summary: 'Edit the store page', tag: 'partner', body: S.StoreUpdate, response: S.StoreDetail },
+  'PATCH /v1/partner/stores/:id': { summary: 'Edit the store page', tag: 'partner', body: S.PartnerStoreUpdate, response: S.StoreDetail },
   'PUT /v1/partner/stores/:id/hours': { summary: 'Weekly opening hours', tag: 'partner', body: S.StoreHoursInput, response: object },
   'PUT /v1/partner/stores/:id/exceptions': { summary: 'Holiday or special hours', tag: 'partner', body: S.StoreExceptionInput, response: object },
   'POST /v1/partner/stores/:id/media': { summary: 'Upload a photo (resized, metadata removed; moderated for new stores)', tag: 'partner', body: 'binary', response: S.Media },

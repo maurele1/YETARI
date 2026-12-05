@@ -18,7 +18,7 @@ import {
   StoreCategoryInput,
   StoreExceptionInput,
   StoreHoursInput,
-  StoreUpdate,
+  PartnerStoreUpdate,
   VariantInput,
   VariantPriceInput,
   VariantUpdate,
@@ -99,7 +99,7 @@ export class PartnerCatalogueController {
   @Patch('stores/:id')
   async updateStore(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     await this.access.check(p, id, 'CATALOGUE');
-    await this.catalogue.updateStore(id, parse(StoreUpdate, body), this.actor(p));
+    await this.catalogue.updateStore(id, parse(PartnerStoreUpdate, body), this.actor(p));
     return this.catalogue.storeDetail(id, { includeInactive: true });
   }
 
