@@ -576,8 +576,10 @@ export const Order = z
     ageCheckRequired: z.boolean(),
     ageChecked: z.boolean(),
     missingItemDefault: z.enum(['SUBSTITUTE', 'REMOVE', 'CANCEL']),
-    /** Sum of accepted item changes; already included in total. */
+    /** Accepted changes after approval (substitutions, removed items); subtotal and total stay as quoted. */
     adjustments: Money,
+    /** total + adjustments: what the customer owes now. */
+    amountDue: Money,
     pendingCustomerConfirmation: z.boolean(),
     changeRequests: z.array(z.lazy(() => ChangeRequestDto)),
     version: z.number().int(),

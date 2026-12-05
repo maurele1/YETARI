@@ -314,7 +314,29 @@ FROM "Product" p;
 INSERT INTO "VariantPriceHistory" ("id", "variantId", "priceMinor", "reason")
 SELECT gen_random_uuid(), v."id", v."priceMinor", 'migrated' FROM "Variant" v;
 
+-- Order items stay immutable except their status (a missing item is REMOVED or SUBSTITUTED through a
+-- ChangeRequest, §2A.5–6). The old guard is replaced; the one-off variant fill runs in between.
+DROP TRIGGER "OrderItem_append_only" ON "OrderItem";
 UPDATE "OrderItem" oi SET "variantId" = v."id" FROM "Variant" v WHERE v."productId" = oi."productId" AND v."isDefault";
+CREATE FUNCTION yetari_order_item_guard() RETURNS trigger AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'OrderItem is append-only (delete refused)';
+  END IF;
+  IF (to_jsonb(NEW) - 'status') IS DISTINCT FROM (to_jsonb(OLD) - 'status')
+     OR OLD."status" <> 'ACTIVE' OR NEW."status" = 'ACTIVE' THEN
+    RAISE EXCEPTION 'OrderItem snapshots are immutable (only an active item can be marked removed or substituted)';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+CREATE TRIGGER "OrderItem_guard" BEFORE UPDATE OR DELETE ON "OrderItem"
+  FOR EACH ROW EXECUTE FUNCTION yetari_order_item_guard();
+CREATE TRIGGER "OrderItem_no_truncate" BEFORE TRUNCATE ON "OrderItem"
+  FOR EACH STATEMENT EXECUTE FUNCTION yetari_append_only();
+
+-- The approved total never changes; accepted changes are recorded as adjustments, and what is due can't go negative.
+ALTER TABLE "Order" ADD CONSTRAINT "Order_amount_due_non_negative" CHECK ("totalMinor" + "adjustmentsMinor" >= 0);
 
 ALTER TABLE "Product" DROP COLUMN "inStock", DROP COLUMN "priceMinor";
 

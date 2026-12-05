@@ -51,7 +51,7 @@ export async function seedStore(
       .send({
         cityId: t.cityId,
         name: 'Chez Test Centre',
-        category: 'restaurants',
+        category: { RESTAURANT: 'restaurants', GROCERY: 'supermarche', SHOP: 'mode' }[opts.type ?? 'RESTAURANT'],
         avgPrepMinutes: 20,
         pickupEnabled: opts.pickup ?? true,
         minimumOrderMinor: opts.minimumOrderMinor ?? null,

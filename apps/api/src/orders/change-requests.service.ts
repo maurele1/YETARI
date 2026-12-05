@@ -218,9 +218,8 @@ export class ChangeRequestsService implements OnModuleInit, OnModuleDestroy {
       where: { id: order.id },
       data: {
         pendingCustomerConfirmation: stillPending,
+        // The approved subtotal and total stay as quoted (§2A.4); the change is an explicit adjustment.
         adjustmentsMinor: { increment: delta },
-        subtotalMinor: { increment: delta },
-        totalMinor: { increment: delta },
         version: { increment: 1 },
       },
     });

@@ -60,6 +60,7 @@ export function presentOrder(o: OrderWithItems) {
     ageChecked: o.ageCheckedAt !== null,
     missingItemDefault: o.missingItemDefault,
     adjustments: money(o.adjustmentsMinor, o.currency),
+    amountDue: money(o.totalMinor + o.adjustmentsMinor, o.currency),
     pendingCustomerConfirmation: o.pendingCustomerConfirmation,
     changeRequests: (o.changeRequests ?? []).map((c) => presentChangeRequest(c, o.currency)),
     version: o.version,
