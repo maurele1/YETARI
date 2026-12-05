@@ -515,6 +515,556 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalogue/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Store categories */
+        get: operations["getCatalogueCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogue/stores/{id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Products of a store: search, filters, sort */
+        get: operations["getCatalogueStoresByIdProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogue/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A product with photos and variants */
+        get: operations["getCatalogueProductsById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogue/products/{id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a product */
+        post: operations["postCatalogueProductsByIdReports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/media/files/stores/{storeId}/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A stored photo (local development storage only) */
+        get: operations["getMediaFilesStoresByStoreIdByFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/merchants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My merchants, stores and permissions */
+        get: operations["getPartnerMerchants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/merchants/{id}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the merchant terms (owner) */
+        post: operations["postPartnerMerchantsByIdTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/merchants/{id}/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Staff of the stores I manage */
+        get: operations["getPartnerMerchantsByIdStaff"];
+        put?: never;
+        /** Add a staff member with permissions per store */
+        post: operations["postPartnerMerchantsByIdStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/merchants/{id}/staff/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a staff member (applies at once) */
+        delete: operations["deletePartnerMerchantsByIdStaffByMembershipId"];
+        options?: never;
+        head?: never;
+        /** Change a staff member’s permissions */
+        patch: operations["patchPartnerMerchantsByIdStaffByMembershipId"];
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My store page, including hidden products */
+        get: operations["getPartnerStoresById"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit the store page */
+        patch: operations["patchPartnerStoresById"];
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Weekly opening hours */
+        put: operations["putPartnerStoresByIdHours"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Holiday or special hours */
+        put: operations["putPartnerStoresByIdExceptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a photo (resized, metadata removed; moderated for new stores) */
+        post: operations["postPartnerStoresByIdMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Products of my store */
+        get: operations["getPartnerStoresByIdProducts"];
+        put?: never;
+        /** Add a product */
+        post: operations["postPartnerStoresByIdProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find a variant by barcode or SKU */
+        get: operations["getPartnerStoresByIdLookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/stock-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open low-stock alerts */
+        get: operations["getPartnerStoresByIdStockAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A product */
+        get: operations["getPartnerProductsById"];
+        put?: never;
+        post?: never;
+        /** Delete a product never ordered (otherwise archive it) */
+        delete: operations["deletePartnerProductsById"];
+        options?: never;
+        head?: never;
+        /** Edit a product */
+        patch: operations["patchPartnerProductsById"];
+        trace?: never;
+    };
+    "/v1/partner/products/{id}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the product photos (up to 8, in order) */
+        put: operations["putPartnerProductsByIdPhotos"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/products/{id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy a product as a draft */
+        post: operations["postPartnerProductsByIdDuplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/products/{id}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a variant */
+        post: operations["postPartnerProductsByIdVariants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/variants/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a variant */
+        patch: operations["patchPartnerVariantsById"];
+        trace?: never;
+    };
+    "/v1/partner/variants/{id}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set price and sale price */
+        put: operations["putPartnerVariantsByIdPrice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/variants/{id}/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Price history */
+        get: operations["getPartnerVariantsByIdPriceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/variants/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark in or out of stock (untracked variants) */
+        put: operations["putPartnerVariantsByIdAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/variants/{id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive, return, adjust or count stock */
+        post: operations["postPartnerVariantsByIdStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/variants/{id}/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock movements, newest first */
+        get: operations["getPartnerVariantsByIdMovements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/catalogue/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalogue as CSV or Excel */
+        get: operations["getPartnerStoresByIdCatalogueExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/catalogue/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview, or apply when error-free, a CSV or Excel catalogue */
+        post: operations["postPartnerStoresByIdCatalogueImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/catalogue/bulk/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change many prices at once (preview or apply) */
+        post: operations["postPartnerStoresByIdCatalogueBulkPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/catalogue/bulk/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set many stock counts at once */
+        post: operations["postPartnerStoresByIdCatalogueBulkStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/catalogue/bulk/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish, hide or archive many products */
+        post: operations["postPartnerStoresByIdCatalogueBulkStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/partner/stores/{id}/catalogue/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sales, best sellers, stock value, low stock */
+        get: operations["getPartnerStoresByIdCatalogueReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/addresses/check": {
         parameters: {
             query?: never;
@@ -682,6 +1232,40 @@ export interface paths {
         put?: never;
         /** Record the ID check at handover (§16.48) */
         post: operations["postOrdersByIdAgeCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/missing-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merchant: an item is missing, with an optional substitute (§16.15) */
+        post: operations["postOrdersByIdMissingItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/change-requests/{crId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer: accept the substitute, remove the item or cancel */
+        post: operations["postOrdersByIdChangeRequestsByCrIdAnswer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -858,6 +1442,176 @@ export interface paths {
         head?: never;
         /** Edit a product */
         patch: operations["patchAdminProductsById"];
+        trace?: never;
+    };
+    "/v1/admin/stores/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give or remove the Verified badge */
+        post: operations["postAdminStoresByIdVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Store categories, including inactive */
+        get: operations["getAdminCatalogueCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/categories/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Create or edit a store category */
+        put: operations["putAdminCatalogueCategoriesByKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Restricted products waiting for approval */
+        get: operations["getAdminCatalogueModeration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/products/{id}/moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a restricted product */
+        post: operations["postAdminCatalogueProductsByIdModeration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/products/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unpublish or republish a product */
+        post: operations["postAdminCatalogueProductsByIdPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open product reports */
+        get: operations["getAdminCatalogueReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalogue/reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close or act on a product report */
+        post: operations["postAdminCatalogueReportsById"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/media/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Photos waiting for moderation */
+        get: operations["getAdminMediaPending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/media/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a photo */
+        post: operations["postAdminMediaByIdDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/admin/orders": {
@@ -1714,6 +2468,75 @@ export interface components {
             /** @enum {string} */
             as: "MERCHANT" | "RIDER";
         };
+        AvailabilityInput: {
+            inStock: boolean;
+        };
+        BulkPriceInput: {
+            variantIds?: string[];
+            category?: string;
+            /** @default false */
+            all: boolean;
+            /** @enum {string} */
+            mode: "PERCENT" | "FIXED";
+            value: number;
+            /** @default false */
+            apply: boolean;
+            reason: string;
+        };
+        BulkStatusInput: {
+            productIds: string[];
+            /** @enum {string} */
+            status: "ACTIVE" | "ARCHIVED";
+            reason: string;
+        };
+        BulkStockInput: {
+            rows: {
+                /** Format: uuid */
+                variantId?: string;
+                sku?: string;
+                quantity: number;
+            }[];
+            reason: string;
+        };
+        ChangeAnswerInput: {
+            /** @enum {string} */
+            choice: "SUBSTITUTE" | "REMOVE" | "CANCEL";
+        };
+        ChangeRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orderItemId: string;
+            /** @enum {string} */
+            status: "PENDING" | "RESOLVED" | "VOID";
+            substitute: {
+                /** Format: uuid */
+                productId: string;
+                /** Format: uuid */
+                variantId: string;
+                name: components["schemas"]["I18nName"];
+                variant: {
+                    sku: string;
+                    options: {
+                        type: components["schemas"]["I18nName"];
+                        value: string;
+                    }[];
+                } | null;
+                quantity: number;
+                unitPrice: components["schemas"]["Money"];
+                lineTotal: components["schemas"]["Money"];
+            } | null;
+            note: string | null;
+            /** @enum {string} */
+            defaultAction: "SUBSTITUTE" | "REMOVE" | "CANCEL";
+            /** Format: date-time */
+            expiresAt: string;
+            outcome: ("SUBSTITUTE" | "REMOVE" | "CANCEL") | null;
+            decidedBy: string | null;
+            amountDelta: components["schemas"]["Money"];
+            /** Format: date-time */
+            createdAt: string;
+        };
         CreateOrder: {
             /** Format: uuid */
             quoteId: string;
@@ -1754,6 +2577,20 @@ export interface components {
             reason: string;
             confirmGuard?: boolean;
         };
+        Media: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "NOT_REQUIRED" | "PENDING" | "APPROVED" | "REJECTED";
+            width: number;
+            height: number;
+            urls: {
+                thumb: string;
+                medium: string;
+                large: string;
+            };
+            rejectReason: string | null;
+        };
         MerchantInput: {
             countryCode: string;
             legalName: string;
@@ -1765,6 +2602,21 @@ export interface components {
         MerchantStatusInput: {
             /** @enum {string} */
             status: "APPROVED" | "SUSPENDED";
+            reason: string;
+        };
+        MissingItemInput: {
+            /** Format: uuid */
+            orderItemId: string;
+            substitute?: {
+                /** Format: uuid */
+                variantId: string;
+                quantity: number;
+            } | null;
+            note?: string | null;
+        };
+        ModerationDecisionInput: {
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT";
             reason: string;
         };
         Modifier: {
@@ -1790,6 +2642,10 @@ export interface components {
             weekday: number;
             opens: string;
             closes: string;
+        };
+        OptionType: {
+            key: string;
+            name: components["schemas"]["I18nName"];
         };
         Order: {
             /** Format: uuid */
@@ -1823,6 +2679,12 @@ export interface components {
             } | null;
             ageCheckRequired: boolean;
             ageChecked: boolean;
+            /** @enum {string} */
+            missingItemDefault: "SUBSTITUTE" | "REMOVE" | "CANCEL";
+            adjustments: components["schemas"]["Money"];
+            amountDue: components["schemas"]["Money"];
+            pendingCustomerConfirmation: boolean;
+            changeRequests: components["schemas"]["ChangeRequest"][];
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -1860,6 +2722,26 @@ export interface components {
             /** @constant */
             payer: "SENDER";
         };
+        PartnerProductList: {
+            items: components["schemas"]["Product"][];
+            nextCursor: number | null;
+            total: number;
+        };
+        PartnerStoreUpdate: {
+            descriptionFr?: string | null;
+            descriptionEn?: string | null;
+            returnPolicyFr?: string | null;
+            returnPolicyEn?: string | null;
+            returnWindowDays?: number | null;
+            minimumOrderMinor?: string | null;
+            hideOutOfStock?: boolean;
+            logoId?: string | null;
+            coverId?: string | null;
+            phone?: string;
+            landmark?: string;
+            avgPrepMinutes?: number;
+            reason: string;
+        };
         PriceChangeBody: {
             /** @enum {string} */
             scopeLevel: "COUNTRY" | "CITY" | "ZONE" | "MERCHANT_TYPE" | "MERCHANT" | "BRANCH";
@@ -1879,6 +2761,18 @@ export interface components {
             reason: string;
             confirmGuard?: boolean;
         };
+        PriceHistory: {
+            /** Format: uuid */
+            id: string;
+            price: components["schemas"]["Money"];
+            salePrice: components["schemas"]["Money"] | null;
+            saleStartsAt: string | null;
+            saleEndsAt: string | null;
+            actorId: string | null;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         Product: {
             /** Format: uuid */
             id: string;
@@ -1890,14 +2784,24 @@ export interface components {
                 en: string | null;
             };
             category: string | null;
+            brand: string | null;
+            tags: string[];
             /** @enum {string} */
             status: "DRAFT" | "ACTIVE" | "ARCHIVED";
             price: components["schemas"]["Money"];
             inStock: boolean;
             /** @enum {string} */
             sizeClass: "SMALL" | "MEDIUM" | "LARGE" | "BULKY";
+            weightGrams: number | null;
             ageRestricted: boolean;
             prescriptionRequired: boolean;
+            itemClass: string | null;
+            /** @enum {string} */
+            moderationStatus: "NOT_REQUIRED" | "PENDING" | "APPROVED" | "REJECTED";
+            unpublished: boolean;
+            optionTypes: components["schemas"]["OptionType"][];
+            variants: components["schemas"]["Variant"][];
+            photos: components["schemas"]["Media"][];
             version: number;
             modifierGroups: components["schemas"]["ModifierGroup"][];
         };
@@ -1907,14 +2811,27 @@ export interface components {
             descriptionFr?: string | null;
             descriptionEn?: string | null;
             category?: string | null;
+            brand?: string | null;
+            /** @default [] */
+            tags: string[];
             /**
              * @default DRAFT
              * @enum {string}
              */
             status: "DRAFT" | "ACTIVE" | "ARCHIVED";
-            priceMinor: string;
+            priceMinor?: string;
             /** @default true */
             inStock: boolean;
+            /** @default [] */
+            optionTypes: {
+                key: string;
+                nameFr: string;
+                nameEn: string;
+            }[];
+            variants?: components["schemas"]["VariantInput"][];
+            /** @default [] */
+            photoIds: string[];
+            itemClass?: string | null;
             /**
              * @default SMALL
              * @enum {string}
@@ -1942,16 +2859,35 @@ export interface components {
                 }[];
             }[];
         };
+        ProductList: {
+            items: components["schemas"]["Product"][];
+            nextCursor: number | null;
+            facets: {
+                categories: string[];
+                brands: string[];
+            };
+        };
+        ProductPhotosInput: {
+            photoIds: string[];
+        };
+        ProductReportInput: {
+            /** @enum {string} */
+            reason: "PROHIBITED" | "COUNTERFEIT" | "WRONG_INFO" | "OFFENSIVE" | "PRICE" | "OTHER";
+            note?: string | null;
+        };
         ProductUpdate: {
             nameFr?: string;
             nameEn?: string;
             descriptionFr?: string | null;
             descriptionEn?: string | null;
             category?: string | null;
+            brand?: string | null;
+            tags?: string[];
             /** @enum {string} */
             status?: "DRAFT" | "ACTIVE" | "ARCHIVED";
             priceMinor?: string;
             inStock?: boolean;
+            itemClass?: string | null;
             /** @enum {string} */
             sizeClass?: "SMALL" | "MEDIUM" | "LARGE" | "BULKY";
             weightGrams?: number | null;
@@ -1972,6 +2908,10 @@ export interface components {
                     inStock: boolean;
                 }[];
             }[];
+        };
+        PublishInput: {
+            published: boolean;
+            reason: string;
         };
         Quote: {
             /** Format: uuid */
@@ -2046,6 +2986,8 @@ export interface components {
             items: {
                 /** Format: uuid */
                 productId: string;
+                /** Format: uuid */
+                variantId?: string;
                 quantity: number;
                 /** @default [] */
                 modifierIds: string[];
@@ -2059,8 +3001,18 @@ export interface components {
             tipMinor: string;
             /** @default false */
             ageConfirmed: boolean;
+            /**
+             * @default REMOVE
+             * @enum {string}
+             */
+            missingItemDefault: "SUBSTITUTE" | "REMOVE" | "CANCEL";
         };
         ReasonBody: {
+            reason: string;
+        };
+        ReportDecisionInput: {
+            /** @enum {string} */
+            action: "DISMISS" | "UNPUBLISH";
             reason: string;
         };
         SimulateBody: {
@@ -2098,7 +3050,20 @@ export interface components {
         };
         SnapshotItem: {
             /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
             productId: string;
+            variantId?: string | null;
+            variant?: {
+                sku: string;
+                options: {
+                    type: components["schemas"]["I18nName"];
+                    value: string;
+                }[];
+            } | null;
+            /** @enum {string} */
+            status?: "ACTIVE" | "REMOVED" | "SUBSTITUTED";
+            replacesItemId?: string | null;
             name: components["schemas"]["I18nName"];
             quantity: number;
             unitPrice: components["schemas"]["Money"];
@@ -2110,6 +3075,73 @@ export interface components {
             lineTotal: components["schemas"]["Money"];
             ageRestricted: boolean;
             productVersion?: number;
+            variantVersion?: number;
+        };
+        StaffInput: {
+            phone: string;
+            name?: string | null;
+            storeIds: string[];
+            permissions: ("ORDERS" | "CATALOGUE" | "STOCK" | "PRICES" | "PROMOTIONS" | "FINANCE_VIEW" | "STAFF_ADMIN")[];
+        };
+        StaffUpdate: {
+            permissions: ("ORDERS" | "CATALOGUE" | "STOCK" | "PRICES" | "PROMOTIONS" | "FINANCE_VIEW" | "STAFF_ADMIN")[];
+        };
+        StockAlert: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            variantId: string;
+            /** Format: uuid */
+            productId: string;
+            productName: components["schemas"]["I18nName"];
+            sku: string;
+            options: {
+                [key: string]: string;
+            };
+            quantity: number;
+            threshold: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StockInput: {
+            /** @constant */
+            kind: "RECEIVED";
+            units: number;
+            reason?: string | null;
+        } | {
+            /** @constant */
+            kind: "RETURNED";
+            units: number;
+            reason: string;
+        } | {
+            /** @constant */
+            kind: "ADJUSTED";
+            delta: number;
+            reason: string;
+        } | {
+            /** @constant */
+            kind: "COUNT";
+            quantity: number;
+            reason: string;
+        };
+        StockMovement: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            delta: number;
+            units: number;
+            reason: string | null;
+            orderId: string | null;
+            actorId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StoreCategory: {
+            key: string;
+            name: components["schemas"]["I18nName"];
+            merchantTypes: ("RESTAURANT" | "GROCERY" | "SHOP" | "PHARMACY")[];
+            position: number;
+            active: boolean;
         };
         StoreDetail: {
             /** Format: uuid */
@@ -2139,6 +3171,16 @@ export interface components {
             addressText: string;
             hours: components["schemas"]["OpeningHours"][];
             exceptions: components["schemas"]["StoreException"][];
+            logo: components["schemas"]["Media"] | null;
+            cover: components["schemas"]["Media"] | null;
+            returnPolicy: {
+                fr: string | null;
+                en: string | null;
+            };
+            returnWindowDays: number | null;
+            servedZoneIds: string[];
+            verified: boolean;
+            hideOutOfStock: boolean;
             products: components["schemas"]["Product"][];
         };
         StoreException: {
@@ -2178,6 +3220,15 @@ export interface components {
             quartier: string;
             phone: string;
             location: components["schemas"]["LatLng"];
+            logoId?: string | null;
+            coverId?: string | null;
+            returnPolicyFr?: string | null;
+            returnPolicyEn?: string | null;
+            returnWindowDays?: number | null;
+            /** @default [] */
+            servedZoneIds: string[];
+            /** @default false */
+            hideOutOfStock: boolean;
         };
         StoreList: {
             items: components["schemas"]["StoreSummary"][];
@@ -2232,6 +3283,13 @@ export interface components {
             quartier?: string;
             phone?: string;
             location?: components["schemas"]["LatLng"];
+            logoId?: string | null;
+            coverId?: string | null;
+            returnPolicyFr?: string | null;
+            returnPolicyEn?: string | null;
+            returnWindowDays?: number | null;
+            servedZoneIds?: string[];
+            hideOutOfStock?: boolean;
             reason: string;
         };
         TransitionInput: {
@@ -2242,6 +3300,71 @@ export interface components {
             as: "CUSTOMER" | "MERCHANT" | "PHARMACIST" | "RIDER" | "SUPPORT";
             reason?: string | null;
             version?: number;
+        };
+        Variant: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            barcode: string | null;
+            options: {
+                [key: string]: string;
+            };
+            isDefault: boolean;
+            price: components["schemas"]["Money"];
+            regularPrice: components["schemas"]["Money"];
+            compareAt: components["schemas"]["Money"] | null;
+            available: boolean;
+            photo: components["schemas"]["Media"] | null;
+            version: number;
+            sale?: {
+                price: components["schemas"]["Money"];
+                /** Format: date-time */
+                startsAt: string;
+                endsAt: string | null;
+            } | null;
+            trackInventory?: boolean;
+            inStock?: boolean;
+            stockQuantity?: number;
+            lowStockThreshold?: number | null;
+            archived?: boolean;
+        };
+        VariantInput: {
+            sku?: string;
+            barcode?: string | null;
+            /** @default {} */
+            options: {
+                [key: string]: string;
+            };
+            photoId?: string | null;
+            /** @default false */
+            trackInventory: boolean;
+            /** @default true */
+            inStock: boolean;
+            lowStockThreshold?: number | null;
+            priceMinor: string;
+            salePriceMinor?: string | null;
+            saleStartsAt?: string | null;
+            saleEndsAt?: string | null;
+            initialStock?: number;
+        };
+        VariantPriceInput: {
+            priceMinor: string;
+            salePriceMinor?: string | null;
+            saleStartsAt?: string | null;
+            saleEndsAt?: string | null;
+            reason: string;
+        };
+        VariantUpdate: {
+            sku?: string;
+            barcode?: string | null;
+            options?: {
+                [key: string]: string;
+            };
+            photoId?: string | null;
+            trackInventory?: boolean;
+            inStock?: boolean;
+            lowStockThreshold?: number | null;
+            archived?: boolean;
         };
         ZoneCreateBody: {
             slug: string;
@@ -3371,6 +4494,1320 @@ export interface operations {
             };
         };
     };
+    getCatalogueCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCategory"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCatalogueStoresByIdProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+                category?: string;
+                brand?: string;
+                inStock?: "true" | "false";
+                minPrice?: number;
+                maxPrice?: number;
+                sort?: "name" | "price_asc" | "price_desc" | "newest";
+                cursor?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductList"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCatalogueProductsById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postCatalogueProductsByIdReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductReportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMediaFilesStoresByStoreIdByFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerMerchants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerMerchantsByIdTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerMerchantsByIdStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerMerchantsByIdStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deletePartnerMerchantsByIdStaffByMembershipId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchPartnerMerchantsByIdStaffByMembershipId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerStoresById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreDetail"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchPartnerStoresById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartnerStoreUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreDetail"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putPartnerStoresByIdHours: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreHoursInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putPartnerStoresByIdExceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreExceptionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerStoresByIdMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Media"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerStoresByIdProducts: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "DRAFT" | "ACTIVE" | "ARCHIVED";
+                category?: string;
+                lowStock?: "true" | "false";
+                cursor?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerProductList"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerStoresByIdProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerStoresByIdLookup: {
+        parameters: {
+            query?: {
+                code?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerStoresByIdStockAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockAlert"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerProductsById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deletePartnerProductsById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchPartnerProductsById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putPartnerProductsByIdPhotos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductPhotosInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerProductsByIdDuplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerProductsByIdVariants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariantInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    patchPartnerVariantsById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariantUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putPartnerVariantsByIdPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariantPriceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerVariantsByIdPriceHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceHistory"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putPartnerVariantsByIdAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerVariantsByIdStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerVariantsByIdMovements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovement"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerStoresByIdCatalogueExport: {
+        parameters: {
+            query?: {
+                format?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerStoresByIdCatalogueImport: {
+        parameters: {
+            query?: {
+                format?: string;
+                apply?: string;
+                reason?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerStoresByIdCatalogueBulkPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkPriceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerStoresByIdCatalogueBulkStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkStockInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postPartnerStoresByIdCatalogueBulkStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkStatusInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPartnerStoresByIdCatalogueReports: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     postAddressesCheck: {
         parameters: {
             query?: never;
@@ -3780,6 +6217,77 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AgeCheckInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postOrdersByIdMissingItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissingItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postOrdersByIdChangeRequestsByCrIdAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                crId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeAnswerInput"];
             };
         };
         responses: {
@@ -4217,6 +6725,352 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminStoresByIdVerify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminCatalogueCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCategory"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putAdminCatalogueCategoriesByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreCategory"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminCatalogueModeration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminCatalogueProductsByIdModeration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminCatalogueProductsByIdPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminCatalogueReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminCatalogueReportsById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminMediaPending: {
+        parameters: {
+            query?: {
+                country?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminMediaByIdDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Media"];
                 };
             };
             /** @description Error with a stable code (translated with errors.<code>) */

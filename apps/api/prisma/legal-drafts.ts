@@ -32,4 +32,12 @@ export const LEGAL_DRAFTS = [
     bodyFr: `${NOTE_FR}\n\nJ'accède aux données des clients et partenaires uniquement pour mon travail, je ne les copie ni ne les partage, et toutes mes actions sont enregistrées dans le journal d'audit.`,
     bodyEn: `${NOTE_EN}\n\nI access customer and partner data only for my work, I do not copy or share it, and all my actions are recorded in the audit log.`,
   },
+  {
+    kind: 'MERCHANT_TERMS' as const,
+    version: '2026-12-draft-1',
+    titleFr: 'Conditions marchands (brouillon)',
+    titleEn: 'Merchant terms (draft)',
+    bodyFr: `${NOTE_FR}\n\nLe marchand vend sous sa responsabilité des produits conformes à la loi, avec des descriptions, photos, prix et stocks exacts. Les articles interdits sont refusés ; les articles réglementés sont vérifiés par Yetari avant publication. La commission et les frais sont ceux du centre des prix au moment de la commande.`,
+    bodyEn: `${NOTE_EN}\n\nThe merchant sells, under its own responsibility, lawful products with accurate descriptions, photos, prices and stock. Prohibited items are refused; restricted items are checked by Yetari before publication. Commission and fees are those of the Pricing center at the time of the order.`,
+  },
 ];

@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { can, canActOnStore, hasMembership, type Principal } from '../auth/principal';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
-import { Prisma, type Order, type OrderItem } from '../generated/prisma/client';
+import { Prisma, type ChangeRequest, type Order, type OrderItem } from '../generated/prisma/client';
+import { presentChangeRequest } from './change-requests.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { IdempotencyService, isUniqueViolation } from './idempotency.service';
 import { presentLines, QuoteService, type ItemSnapshot } from './quote.service';
@@ -12,7 +13,10 @@ const PAGE = 20; // not-a-rule: list page size (§12.1)
 const CREATED = 201; // not-a-rule: HTTP status
 const ORDER_NUMBER_RADIX = 36; // not-a-rule: display format
 
-export type OrderWithItems = Order & { items: OrderItem[] };
+export type OrderWithItems = Order & { items: OrderItem[]; changeRequests?: ChangeRequest[] };
+
+/** What presenting an order needs. */
+export const orderInclude = { items: { orderBy: { position: 'asc' } }, changeRequests: { orderBy: { createdAt: 'asc' } } } satisfies Prisma.OrderInclude;
 
 const money = (amountMinor: bigint, currency: string) => ({ amountMinor: amountMinor.toString(), currency });
 
@@ -30,8 +34,13 @@ export function presentOrder(o: OrderWithItems) {
     prescriptionStatus: o.prescriptionStatus,
     paymentMethod: o.paymentMethod,
     items: o.items.map(
-      (i): Omit<ItemSnapshot, 'productVersion'> => ({
+      (i): Omit<ItemSnapshot, 'productVersion' | 'variantVersion' | 'variantId'> & { id: string; variantId: string | null; status: string; replacesItemId: string | null } => ({
+        id: i.id,
         productId: i.productId as string,
+        variantId: i.variantId,
+        variant: (i.variant as ItemSnapshot['variant']) ?? null,
+        status: i.status,
+        replacesItemId: i.replacesItemId,
         name: { fr: i.nameFr, en: i.nameEn },
         quantity: i.quantity,
         unitPrice: money(i.unitPriceMinor, o.currency),
@@ -49,6 +58,11 @@ export function presentOrder(o: OrderWithItems) {
     parcel: (o.parcel as Record<string, unknown> | null) ?? null,
     ageCheckRequired: o.ageCheckRequired,
     ageChecked: o.ageCheckedAt !== null,
+    missingItemDefault: o.missingItemDefault,
+    adjustments: money(o.adjustmentsMinor, o.currency),
+    amountDue: money(o.totalMinor + o.adjustmentsMinor, o.currency),
+    pendingCustomerConfirmation: o.pendingCustomerConfirmation,
+    changeRequests: (o.changeRequests ?? []).map((c) => presentChangeRequest(c, o.currency)),
     version: o.version,
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
@@ -89,7 +103,7 @@ export class OrdersService {
       throw conflict(expired ? 'QUOTE_EXPIRED' : 'QUOTE_CHANGED', { quote: this.quotes.present(fresh) });
     }
 
-    const req = quote.request as unknown as { paymentMethod: string };
+    const req = quote.request as unknown as { paymentMethod: string; missingItemDefault?: 'SUBSTITUTE' | 'REMOVE' | 'CANCEL' };
     const items = quote.items as unknown as ItemSnapshot[];
     try {
       return await this.idempotency.run(scope, key, payload, async (tx) => {
@@ -109,6 +123,7 @@ export class OrdersService {
             merchantId: store?.merchantId ?? null,
             storeId: quote.storeId,
             paymentMethod: req.paymentMethod,
+            missingItemDefault: req.missingItemDefault ?? 'REMOVE',
             prescriptionStatus: pharmacyRx ? 'PENDING' : 'NOT_REQUIRED',
             pickupSnapshot: quote.pickup ?? Prisma.DbNull,
             dropoffSnapshot: quote.dropoff ?? Prisma.DbNull,
@@ -122,8 +137,11 @@ export class OrdersService {
             dropoffZoneId: quote.dropoffZoneId,
             ageCheckRequired: quote.ageRestricted,
             items: {
-              create: items.map((i) => ({
+              create: items.map((i, position) => ({
+                position,
                 productId: i.productId,
+                variantId: i.variantId ?? null,
+                variant: (i.variant as unknown as Prisma.InputJsonValue) ?? Prisma.DbNull,
                 nameFr: i.name.fr,
                 nameEn: i.name.en,
                 quantity: i.quantity,
@@ -140,7 +158,7 @@ export class OrdersService {
         // Pay on site (cash at the store) is placed at once; online payments wait for a verified success (§5.2, §7.9).
         let placed = order;
         if (order.paymentMethod === 'CASH') placed = await this.state.transition(order.id, { machine: 'FULFILMENT', to: 'PLACED', actor: { type: 'SYSTEM', id: null }, reason: 'PAY_ON_SITE' }, tx);
-        const full = await tx.order.findUniqueOrThrow({ where: { id: placed.id }, include: { items: true } });
+        const full = await tx.order.findUniqueOrThrow({ where: { id: placed.id }, include: orderInclude });
         return { status: CREATED, body: presentOrder(full) };
       });
     } catch (e) {
@@ -150,7 +168,7 @@ export class OrdersService {
   }
 
   async get(id: string): Promise<OrderWithItems> {
-    const o = await this.prisma.order.findUnique({ where: { id }, include: { items: true } });
+    const o = await this.prisma.order.findUnique({ where: { id }, include: orderInclude });
     if (!o) throw notFound('ORDER_NOT_FOUND');
     return o;
   }
@@ -159,7 +177,7 @@ export class OrdersService {
     const take = q.limit ?? PAGE;
     const rows = await this.prisma.order.findMany({
       where: { customerId },
-      include: { items: true },
+      include: orderInclude,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: take + 1,
       ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
@@ -172,7 +190,7 @@ export class OrdersService {
     const take = q.limit ?? PAGE;
     const rows = await this.prisma.order.findMany({
       where: { storeId, fulfilmentStatus: { not: 'CREATED' } },
-      include: { items: true },
+      include: orderInclude,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: take + 1,
       ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),

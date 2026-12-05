@@ -44,6 +44,19 @@ export const serverEnvSchema = z.object({
   MAPS_OSRM_URL: z.string().url().optional(),
   /** Vehicle modes the OSRM server has profiles for, e.g. "CAR,MOTO". Others fall back to CAR. */
   MAPS_OSRM_MODES: z.string().default('CAR'),
+  /**
+   * Public photos (§16.15). `local` writes files under MEDIA_LOCAL_DIR and serves them from the API
+   * (development only, refused in production); `s3` uploads to an S3-compatible public bucket.
+   */
+  MEDIA_STORAGE: z.enum(['local', 's3']).default('local'),
+  MEDIA_LOCAL_DIR: z.string().default('.media'),
+  /** Base URL customers load photos from (CDN or bucket URL). Local default: the API itself. */
+  MEDIA_PUBLIC_URL: z.string().url().optional(),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_PUBLIC_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
   /** Number of reverse proxies in front of the API, so the client IP used for limits is correct. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });
@@ -67,6 +80,15 @@ export function loadServerEnv(source: Record<string, string | undefined> = proce
   }
   if (parsed.data.APP_ENV === 'production' && parsed.data.MAPS_PROVIDER === 'mock') {
     throw new Error('The mock maps provider cannot run in production');
+  }
+  if (parsed.data.APP_ENV === 'production' && parsed.data.MEDIA_STORAGE === 'local') {
+    throw new Error('Local photo storage cannot run in production (set MEDIA_STORAGE=s3)');
+  }
+  if (
+    parsed.data.MEDIA_STORAGE === 's3' &&
+    !(parsed.data.S3_ENDPOINT && parsed.data.S3_PUBLIC_BUCKET && parsed.data.S3_ACCESS_KEY_ID && parsed.data.S3_SECRET_ACCESS_KEY && parsed.data.MEDIA_PUBLIC_URL)
+  ) {
+    throw new Error('MEDIA_STORAGE=s3 requires S3_ENDPOINT, S3_PUBLIC_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY and MEDIA_PUBLIC_URL');
   }
   if (parsed.data.MAPS_PROVIDER === 'osrm' && !parsed.data.MAPS_OSRM_URL) {
     throw new Error('MAPS_PROVIDER=osrm requires MAPS_OSRM_URL');

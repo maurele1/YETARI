@@ -1,12 +1,15 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentPrincipal, Public, RequirePermission } from '../auth/decorators';
 import { assertCan, can, canActOnStore, type Principal } from '../auth/principal';
 import { ReasonBody } from '../contracts/admin-schemas';
+import { z } from 'zod';
 import {
   MerchantInput,
   MerchantStatusInput,
   OrderListQuery,
   ProductInput,
+  ProductListQuery,
+  ProductReportInput,
   ProductUpdate,
   StoreExceptionInput,
   StoreHoursInput,
@@ -19,11 +22,44 @@ import { forbidden, notFound, parse } from '../common/errors';
 import { OrdersService } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CatalogueService } from './catalogue.service';
+import { ModerationService } from './moderation.service';
+import { ProductsService } from './products.service';
+
+const VerifyInput = z.object({ verified: z.boolean(), reason: z.string().trim().min(1).max(500) });
 
 /** Customer browsing (§16.15 customer side). Public: no sign-in needed to look. */
 @Controller('v1/catalogue')
 export class PublicCatalogueController {
-  constructor(private readonly catalogue: CatalogueService) {}
+  constructor(
+    private readonly catalogue: CatalogueService,
+    private readonly products: ProductsService,
+    private readonly moderation: ModerationService,
+  ) {}
+
+  @Public()
+  @Get('categories')
+  categories() {
+    return this.catalogue.categories();
+  }
+
+  @Public()
+  @Get('stores/:id/products')
+  storeProducts(@Param('id', new ParseUUIDPipe()) id: string, @Query() q: unknown) {
+    return this.products.customerList(id, parse(ProductListQuery, q));
+  }
+
+  /** Product page: photo gallery and variant picker (§16.15). */
+  @Public()
+  @Get('products/:id')
+  product(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.products.customerProduct(id);
+  }
+
+  /** Signed-in customers report a product (§16.15). */
+  @Post('products/:id/reports')
+  report(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    return this.moderation.report(id, p.userId, parse(ProductReportInput, body));
+  }
 
   @Public()
   @Get('stores')
@@ -75,6 +111,7 @@ export class PartnerStoresController {
 export class AdminCatalogueController {
   constructor(
     private readonly catalogue: CatalogueService,
+    private readonly products: ProductsService,
     private readonly prisma: PrismaService,
   ) {}
 
@@ -161,7 +198,7 @@ export class AdminCatalogueController {
   @Post('stores/:id/products')
   async createProduct(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
     assertCan(p, 'merchants.EDIT', await this.storeTarget(id));
-    return this.catalogue.createProduct(id, parse(ProductInput, body), this.actor(p));
+    return this.products.create(id, parse(ProductInput, body), this.actor(p));
   }
 
   @Patch('products/:id')
@@ -169,6 +206,14 @@ export class AdminCatalogueController {
     const product = await this.prisma.product.findUnique({ where: { id }, select: { storeId: true } });
     if (!product) throw notFound('PRODUCT_NOT_FOUND');
     assertCan(p, 'merchants.EDIT', await this.storeTarget(product.storeId));
-    return this.catalogue.updateProduct(id, parse(ProductUpdate, body), this.actor(p));
+    return this.products.update(id, parse(ProductUpdate, body), this.actor(p));
   }
-}
+
+  /** "Verified" badge (merchants.APPROVE); verified stores' new photos skip moderation. */
+  @Post('stores/:id/verify')
+  @HttpCode(200) // not-a-rule: HTTP status
+  async verify(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(VerifyInput, body);
+    assertCan(p, 'merchants.APPROVE', await this.storeTarget(id));
+    return this.catalogue.verifyStore(id, input.verified, input.reason, this.actor(p));
+  }}

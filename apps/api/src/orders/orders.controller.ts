@@ -4,10 +4,11 @@ import { AddressesService } from '../addresses/addresses.service';
 import { CurrentPrincipal, RequirePermission } from '../auth/decorators';
 import { assertCan, type Principal } from '../auth/principal';
 import { forbidden, parse } from '../common/errors';
-import { AddressCheckInput, AddressInput, AddressUpdate, AgeCheckInput, CreateOrder, OrderListQuery, QuoteRequest, TransitionInput } from '../contracts/schemas';
+import { AddressCheckInput, AddressInput, AddressUpdate, AgeCheckInput, ChangeAnswerInput, CreateOrder, MissingItemInput, OrderListQuery, QuoteRequest, TransitionInput } from '../contracts/schemas';
+import { ChangeRequestsService } from './change-requests.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { assertIdempotencyKey } from './idempotency.service';
-import { OrdersService, presentOrder } from './orders.service';
+import { orderInclude, OrdersService, presentOrder } from './orders.service';
 import { QuoteService } from './quote.service';
 
 const NO_CONTENT = 204; // not-a-rule: HTTP status
@@ -68,7 +69,10 @@ export class QuotesController {
 
 @Controller('v1/orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly changes: ChangeRequestsService,
+  ) {}
 
   /** Order from a valid quote; `Idempotency-Key` header required (§6). Retries return the same order. */
   @Post()
@@ -119,6 +123,24 @@ export class OrdersController {
     return presentOrder(await this.orders.get(id));
   }
 
+  /** Merchant: an item is missing; optionally propose a substitute from the store (§16.15). */
+  @Post(':id/missing-items')
+  async missingItem(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const o = await this.orders.get(id);
+    const actor = this.orders.actorFor(p, o, 'MERCHANT');
+    return this.changes.markMissing(o, parse(MissingItemInput, body), actor);
+  }
+
+  /** Customer: accept the substitute, remove the item or cancel the order. */
+  @Post(':id/change-requests/:crId/answer')
+  @HttpCode(200) // not-a-rule: HTTP status
+  async answer(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Param('crId', new ParseUUIDPipe()) crId: string, @Body() body: unknown) {
+    const o = await this.orders.get(id);
+    this.orders.actorFor(p, o, 'CUSTOMER');
+    await this.changes.answer(o, crId, parse(ChangeAnswerInput, body).choice, p.userId);
+    return presentOrder(await this.orders.get(id));
+  }
+
   @Post(':id/age-check')
   @HttpCode(200) // not-a-rule: HTTP status
   async ageCheck(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
@@ -140,7 +162,7 @@ export class AdminOrdersController {
   async list(@CurrentPrincipal() p: Principal, @Query('city', new ParseUUIDPipe()) cityId: string) {
     const city = await this.prisma.city.findUniqueOrThrow({ where: { id: cityId }, select: { countryCode: true } });
     assertCan(p, 'orders.VIEW', { countryCode: city.countryCode, cityId });
-    const rows = await this.prisma.order.findMany({ where: { cityId }, include: { items: true }, orderBy: { createdAt: 'desc' }, take: 100 }); // not-a-rule: admin page size
+    const rows = await this.prisma.order.findMany({ where: { cityId }, include: orderInclude, orderBy: { createdAt: 'desc' }, take: 100 }); // not-a-rule: admin page size
     return rows.map(presentOrder);
   }
 

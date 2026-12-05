@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import { AddressesService } from '../addresses/addresses.service';
 import { normalisePhone } from '../auth/identity';
 import { CatalogueService, type StoreRow } from '../catalogue/catalogue.service';
+import { canOrder, effectivePrice, type OptionType } from '../catalogue/variants';
 import { ORDER_TYPE_OF_MERCHANT, ReadinessService } from '../catalogue/readiness.service';
 import { badRequest, conflict, notFound } from '../common/errors';
 import type { AddressRef, QuoteRequest } from '../contracts/schemas';
@@ -63,6 +64,9 @@ export interface ItemSnapshot {
   lineTotal: { amountMinor: string; currency: string };
   ageRestricted: boolean;
   productVersion: number;
+  variantId: string;
+  variant: { sku: string; options: Array<{ type: { fr: string; en: string }; value: string }> } | null;
+  variantVersion: number;
 }
 
 interface Built {
@@ -213,10 +217,31 @@ export class QuoteService {
     const tz = await this.catalogue.timeZoneOfCity(store.cityId);
     if (!this.catalogue.acceptingOrders(store, tz, at)) return false;
     const items = q.items as unknown as ItemSnapshot[];
-    const products = await this.prisma.product.findMany({ where: { id: { in: items.map((i) => i.productId) } }, select: { id: true, version: true, status: true, inStock: true, storeId: true } });
+    const products = await this.prisma.product.findMany({
+      where: { id: { in: items.map((i) => i.productId) } },
+      select: { id: true, version: true, status: true, moderationStatus: true, unpublishedAt: true, storeId: true },
+    });
+    const variants = await this.prisma.variant.findMany({
+      where: { id: { in: items.map((i) => i.variantId).filter((v): v is string => Boolean(v)) } },
+      select: { id: true, version: true, productId: true, trackInventory: true, inStock: true, stockQuantity: true, archivedAt: true },
+    });
+    const wanted = new Map<string, number>();
+    for (const i of items) if (i.variantId) wanted.set(i.variantId, (wanted.get(i.variantId) ?? 0) + i.quantity);
     return items.every((i) => {
       const p = products.find((x) => x.id === i.productId);
-      return p && p.version === i.productVersion && p.status === 'ACTIVE' && p.inStock && p.storeId === q.storeId;
+      const v = variants.find((x) => x.id === i.variantId);
+      return (
+        p &&
+        v &&
+        v.productId === p.id &&
+        p.version === i.productVersion &&
+        v.version === i.variantVersion &&
+        p.status === 'ACTIVE' &&
+        (p.moderationStatus === 'NOT_REQUIRED' || p.moderationStatus === 'APPROVED') &&
+        p.unpublishedAt === null &&
+        canOrder(v, wanted.get(v.id) ?? i.quantity) &&
+        p.storeId === q.storeId
+      );
     });
   }
 
@@ -276,8 +301,11 @@ export class QuoteService {
     if (!avail.available) throw conflict('SERVICE_UNAVAILABLE', { reason: avail.reason, modulesOff: avail.modulesOff });
     await this.assertPaymentMethod(input, dropoff?.zoneId ?? pickup.zoneId, at);
 
+    // Zones a store delivers to (§16.15 store page); empty = everywhere the service runs.
+    if (store && dropoff && input.fulfilmentMethod === 'DELIVERY' && store.servedZoneIds.length > 0 && !store.servedZoneIds.includes(dropoff.zoneId)) throw badRequest('OUT_OF_DELIVERY_AREA');
+
     // Items with options (§16.3) — one store per order (§16.30).
-    const { items, subtotalMinor, largestSize, ageRestricted } = store ? await this.snapshotItems(store, input) : { items: [], subtotalMinor: 0n, largestSize: input.parcel?.sizeClass ?? null, ageRestricted: false };
+    const { items, subtotalMinor, largestSize, ageRestricted } = store ? await this.snapshotItems(store, input, at) : { items: [], subtotalMinor: 0n, largestSize: input.parcel?.sizeClass ?? null, ageRestricted: false };
     if (ageRestricted && !input.ageConfirmed) throw badRequest('AGE_CONFIRMATION_REQUIRED');
     if (store?.minimumOrderMinor !== null && store?.minimumOrderMinor !== undefined && subtotalMinor < store.minimumOrderMinor) {
       throw badRequest('BELOW_STORE_MINIMUM', { minimum: money(store.minimumOrderMinor, currency) });
@@ -379,22 +407,31 @@ export class QuoteService {
     };
   }
 
-  private async snapshotItems(store: StoreRow, input: QuoteInput) {
+  private async snapshotItems(store: StoreRow, input: QuoteInput, at: Date) {
     const ids = [...new Set(input.items.map((i) => i.productId))];
     const products = await this.prisma.product.findMany({
       where: { id: { in: ids } },
-      include: { modifierGroups: { include: { modifiers: true } } },
+      include: { modifierGroups: { include: { modifiers: true } }, variants: { where: { archivedAt: null }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] } },
     });
     let subtotal = 0n;
     let largest = 0;
     let ageRestricted = false;
+    // Same variant on several lines: the total wanted must be available (§16.15 no overselling).
+    const wanted = new Map<string, number>();
     const items: ItemSnapshot[] = input.items.map((item) => {
       const p = products.find((x) => x.id === item.productId);
       if (!p) throw badRequest('PRODUCT_NOT_FOUND', { productId: item.productId });
       if (p.storeId !== store.id) throw badRequest('ONE_STORE_PER_ORDER');
-      if (p.status !== 'ACTIVE' || !p.inStock) throw conflict('ITEM_UNAVAILABLE', { productId: p.id });
+      const visible = p.status === 'ACTIVE' && (p.moderationStatus === 'NOT_REQUIRED' || p.moderationStatus === 'APPROVED') && p.unpublishedAt === null;
+      if (!visible) throw conflict('ITEM_UNAVAILABLE', { productId: p.id });
+      // A product with options needs the chosen variant; a simple product uses its only variant.
+      const v = item.variantId ? p.variants.find((x) => x.id === item.variantId) : p.variants.length === 1 ? p.variants[0] : undefined;
+      if (!v) throw badRequest(item.variantId ? 'VARIANT_NOT_FOUND' : 'VARIANT_REQUIRED', { productId: p.id });
+      const total = (wanted.get(v.id) ?? 0) + item.quantity;
+      wanted.set(v.id, total);
+      if (!canOrder(v, total)) throw conflict(v.trackInventory && v.stockQuantity > 0 ? 'NOT_ENOUGH_STOCK' : 'ITEM_UNAVAILABLE', { productId: p.id, variantId: v.id, ...(v.trackInventory ? { available: v.stockQuantity } : {}) });
       const options: ItemSnapshot['options'] = [];
-      let unit = p.priceMinor;
+      let unit = effectivePrice(v, at);
       for (const g of p.modifierGroups) {
         const chosen = g.modifiers.filter((m) => item.modifierIds.includes(m.id));
         if (chosen.length < g.minSelect || chosen.length > g.maxSelect) throw badRequest('MODIFIERS_INVALID', { productId: p.id, groupId: g.id });
@@ -411,8 +448,11 @@ export class QuoteService {
       subtotal += line;
       largest = Math.max(largest, SIZE_ORDER.indexOf(p.sizeClass));
       ageRestricted ||= p.ageRestricted;
+      const types = p.optionTypes as unknown as OptionType[];
       return {
         productId: p.id,
+        variantId: v.id,
+        variant: types.length ? { sku: v.sku, options: types.map((t) => ({ type: { fr: t.nameFr, en: t.nameEn }, value: (v.options as Record<string, string>)[t.key] ?? '' })) } : { sku: v.sku, options: [] },
         name: { fr: p.nameFr, en: p.nameEn },
         quantity: item.quantity,
         unitPrice: money(unit, p.currency),
@@ -420,6 +460,7 @@ export class QuoteService {
         lineTotal: money(line, p.currency),
         ageRestricted: p.ageRestricted,
         productVersion: p.version,
+        variantVersion: v.version,
       };
     });
     return { items, subtotalMinor: subtotal, largestSize: SIZE_ORDER[largest] as SizeClass, ageRestricted };

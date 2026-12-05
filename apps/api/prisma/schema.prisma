@@ -484,6 +484,7 @@ enum LegalDocumentKind {
   TERMS
   PRIVACY
   STAFF_CONFIDENTIALITY
+  MERCHANT_TERMS
 }
 
 /**
@@ -500,6 +501,7 @@ model LegalDocument {
   publishedAt DateTime          @db.Timestamptz(3)
   createdAt   DateTime          @default(now()) @db.Timestamptz(3)
   acceptances LegalAcceptance[]
+  merchants   Merchant[]
 
   @@unique([kind, version])
 }
@@ -534,18 +536,23 @@ enum MerchantStatus {
 
 /// The business (§16.15). Payables are per merchant; stock and orders are per store.
 model Merchant {
-  id          String         @id @default(uuid()) @db.Uuid
-  countryCode String         @db.Char(2)
-  legalName   String
-  displayName String
-  type        MerchantType
-  status      MerchantStatus @default(PENDING)
-  taxId       String?
-  approvedAt  DateTime?      @db.Timestamptz(3)
-  createdBy   String?
-  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
-  stores      Store[]
+  id              String         @id @default(uuid()) @db.Uuid
+  countryCode     String         @db.Char(2)
+  legalName       String
+  displayName     String
+  type            MerchantType
+  status          MerchantStatus @default(PENDING)
+  taxId           String?
+  approvedAt      DateTime?      @db.Timestamptz(3)
+  /// Merchant terms (§16.13) accepted by an owner: stores cannot open without the current version.
+  termsDocumentId String?        @db.Uuid
+  termsAcceptedBy String?        @db.Uuid
+  termsAcceptedAt DateTime?      @db.Timestamptz(3)
+  termsDocument   LegalDocument? @relation(fields: [termsDocumentId], references: [id])
+  createdBy       String?
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
+  stores          Store[]
 
   @@index([countryCode, status])
 }
@@ -586,6 +593,19 @@ model Store {
   phoneE164         String
   /// geography(Point, 4326), written by GeoRepository in the same transaction as the row.
   location          Unsupported("geography(Point, 4326)")?
+  logoId            String?                                @db.Uuid
+  coverId           String?                                @db.Uuid
+  returnPolicyFr    String?
+  returnPolicyEn    String?
+  /// Days after delivery during which a return can be requested; null = no returns.
+  returnWindowDays  Int?
+  /// Zones served for delivery; empty = the operating zone the store is in.
+  servedZoneIds     String[]                               @default([]) @db.Uuid
+  /// Out-of-stock variants: hidden (true) or shown as unavailable (false).
+  hideOutOfStock    Boolean                                @default(false)
+  /// "Verified" badge after admin checks; until then new photos pass moderation (§16.15).
+  verifiedAt        DateTime?                              @db.Timestamptz(3)
+  verifiedBy        String?                                @db.Uuid
   /// Consecutive orders missed (acceptance timeout); reset on acceptance (§16.3).
   missedInARow      Int                                    @default(0)
   autoPausedAt      DateTime?                              @db.Timestamptz(3)
@@ -593,9 +613,14 @@ model Store {
   createdAt         DateTime                               @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime                               @updatedAt @db.Timestamptz(3)
   merchant          Merchant                               @relation(fields: [merchantId], references: [id])
+  categoryRef       StoreCategory                          @relation(fields: [category], references: [key])
+  logo              MediaAsset?                            @relation("StoreLogo", fields: [logoId], references: [id])
+  cover             MediaAsset?                            @relation("StoreCover", fields: [coverId], references: [id])
   hours             StoreHours[]
   exceptions        StoreException[]
   products          Product[]
+  variants          Variant[]
+  media             MediaAsset[]                           @relation("StoreMedia")
 
   @@index([cityId, status])
   @@index([merchantId])
@@ -644,31 +669,231 @@ enum SizeClass {
 }
 
 model Product {
-  id                   String          @id @default(uuid()) @db.Uuid
-  storeId              String          @db.Uuid
+  id                   String           @id @default(uuid()) @db.Uuid
+  storeId              String           @db.Uuid
   nameFr               String
   nameEn               String
   descriptionFr        String?
   descriptionEn        String?
+  /// The store's own shelf (e.g. "Robes", "Boissons").
   category             String?
-  status               ProductStatus   @default(DRAFT)
-  priceMinor           BigInt
-  currency             String          @db.Char(3)
-  inStock              Boolean         @default(true)
-  sizeClass            SizeClass       @default(SMALL)
+  brand                String?
+  tags                 String[]         @default([])
+  status               ProductStatus    @default(DRAFT)
+  currency             String           @db.Char(3)
+  /// Up to 3 option types, e.g. [{ key: "size", nameFr: "Taille", nameEn: "Size" }].
+  optionTypes          Json             @default("[]")
+  sizeClass            SizeClass        @default(SMALL)
   weightGrams          Int?
-  ageRestricted        Boolean         @default(false)
-  prescriptionRequired Boolean         @default(false)
+  ageRestricted        Boolean          @default(false)
+  prescriptionRequired Boolean          @default(false)
+  /// Restricted-item class (rules catalogue.restrictedItems / prohibitedItems), e.g. ALCOHOL.
+  itemClass            String?
+  /// Products in a restricted class need admin approval before customers see them.
+  moderationStatus     ModerationStatus @default(NOT_REQUIRED)
+  moderationNote       String?
+  /// Unpublished by an admin (e.g. after a report), with an audited reason.
+  unpublishedAt        DateTime?        @db.Timestamptz(3)
+  unpublishedReason    String?
   prepMinutes          Int?
-  position             Int             @default(0)
-  /// Bumped on every change, so a quote can detect a changed price/availability.
-  version              Int             @default(1)
-  createdAt            DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime        @updatedAt @db.Timestamptz(3)
-  store                Store           @relation(fields: [storeId], references: [id])
+  position             Int              @default(0)
+  /// Bumped on every change, so a quote can detect a changed product.
+  version              Int              @default(1)
+  createdAt            DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime         @updatedAt @db.Timestamptz(3)
+  store                Store            @relation(fields: [storeId], references: [id])
   modifierGroups       ModifierGroup[]
+  variants             Variant[]
+  photos               ProductPhoto[]
+  reports              ProductReport[]
 
   @@index([storeId, status])
+}
+
+/// A sellable version of a product (size × colour × capacity). Simple products have one default variant.
+model Variant {
+  id                String                @id @default(uuid()) @db.Uuid
+  productId         String                @db.Uuid
+  /// Same store as the product: stock is per variant per store.
+  storeId           String                @db.Uuid
+  sku               String
+  barcode           String?
+  /// { "size": "M", "colour": "Rouge" }; {} for the default variant.
+  options           Json                  @default("{}")
+  /// Canonical options string, unique per product.
+  optionsKey        String
+  priceMinor        BigInt
+  currency          String                @db.Char(3)
+  salePriceMinor    BigInt?
+  saleStartsAt      DateTime?             @db.Timestamptz(3)
+  saleEndsAt        DateTime?             @db.Timestamptz(3)
+  photoId           String?               @db.Uuid
+  /// Off: the simple in-stock toggle below. On: quantities from StockMovement.
+  trackInventory    Boolean               @default(false)
+  inStock           Boolean               @default(true)
+  /// Cached sum of StockMovement.delta, kept in the same transaction (checked at commit).
+  stockQuantity     Int                   @default(0)
+  lowStockThreshold Int?
+  isDefault         Boolean               @default(false)
+  position          Int                   @default(0)
+  archivedAt        DateTime?             @db.Timestamptz(3)
+  version           Int                   @default(1)
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt @db.Timestamptz(3)
+  product           Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  store             Store                 @relation(fields: [storeId], references: [id])
+  photo             MediaAsset?           @relation(fields: [photoId], references: [id])
+  alerts            StockAlert[]
+  movements         StockMovement[]
+  priceHistory      VariantPriceHistory[]
+
+  @@unique([productId, optionsKey])
+  @@unique([storeId, sku])
+  @@index([storeId, barcode])
+}
+
+/// Every price set on a variant (§16.15): audit and the "was X, now Y" check. Append-only.
+model VariantPriceHistory {
+  id             String    @id @default(uuid()) @db.Uuid
+  variantId      String    @db.Uuid
+  priceMinor     BigInt
+  salePriceMinor BigInt?
+  saleStartsAt   DateTime? @db.Timestamptz(3)
+  saleEndsAt     DateTime? @db.Timestamptz(3)
+  actorId        String?   @db.Uuid
+  reason         String
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  variant        Variant   @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([variantId, createdAt])
+}
+
+enum StockMovementKind {
+  RECEIVED
+  /// Correction by the merchant; a reason is required.
+  ADJUSTED
+  RESERVED
+  RELEASED
+  /// Reserved units handed over: no quantity change, closes the reservation.
+  SOLD
+  RETURNED
+}
+
+/// Append-only stock log (§16.15). Variant.stockQuantity always equals the sum of delta.
+model StockMovement {
+  id        String            @id @default(uuid()) @db.Uuid
+  variantId String            @db.Uuid
+  storeId   String            @db.Uuid
+  kind      StockMovementKind
+  /// Signed change to the available quantity.
+  delta     Int
+  /// Units concerned (positive), e.g. 2 units SOLD with delta 0.
+  units     Int
+  reason    String?
+  orderId   String?           @db.Uuid
+  actorId   String?           @db.Uuid
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  variant   Variant           @relation(fields: [variantId], references: [id])
+
+  @@index([variantId, createdAt])
+  @@index([orderId])
+}
+
+/// Low-stock alert to the merchant: one open alert per variant.
+model StockAlert {
+  id         String    @id @default(uuid()) @db.Uuid
+  storeId    String    @db.Uuid
+  variantId  String    @db.Uuid
+  quantity   Int
+  threshold  Int
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  resolvedAt DateTime? @db.Timestamptz(3)
+  variant    Variant   @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([storeId, resolvedAt])
+}
+
+enum ModerationStatus {
+  NOT_REQUIRED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// An uploaded image, resized to thumbnail / medium / large in the public bucket.
+model MediaAsset {
+  id           String           @id @default(uuid()) @db.Uuid
+  storeId      String           @db.Uuid
+  /// First photos of a store not yet verified wait for moderation (§16.15).
+  status       ModerationStatus
+  keyThumb     String
+  keyMedium    String
+  keyLarge     String
+  width        Int
+  height       Int
+  bytes        Int
+  uploadedBy   String?          @db.Uuid
+  reviewedBy   String?          @db.Uuid
+  reviewedAt   DateTime?        @db.Timestamptz(3)
+  rejectReason String?
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  store        Store            @relation("StoreMedia", fields: [storeId], references: [id])
+  productUses  ProductPhoto[]
+  variantUses  Variant[]
+  logoOf       Store[]          @relation("StoreLogo")
+  coverOf      Store[]          @relation("StoreCover")
+
+  @@index([storeId, status])
+  @@index([status, createdAt])
+}
+
+/// Up to 8 photos per product; position 0 is the main photo.
+model ProductPhoto {
+  id        String     @id @default(uuid()) @db.Uuid
+  productId String     @db.Uuid
+  mediaId   String     @db.Uuid
+  position  Int
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  media     MediaAsset @relation(fields: [mediaId], references: [id])
+
+  @@unique([productId, position])
+  @@unique([productId, mediaId])
+}
+
+enum ProductReportStatus {
+  OPEN
+  DISMISSED
+  ACTIONED
+}
+
+/// A customer report about a product (§16.15); handled by an admin with an audited reason.
+model ProductReport {
+  id         String              @id @default(uuid()) @db.Uuid
+  productId  String              @db.Uuid
+  reporterId String              @db.Uuid
+  reason     String
+  note       String?
+  status     ProductReportStatus @default(OPEN)
+  handledBy  String?             @db.Uuid
+  handledAt  DateTime?           @db.Timestamptz(3)
+  createdAt  DateTime            @default(now()) @db.Timestamptz(3)
+  product    Product             @relation(fields: [productId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([productId])
+}
+
+/// Browsing categories for stores (§16.15): editable list, shown in this order.
+model StoreCategory {
+  key           String         @id
+  nameFr        String
+  nameEn        String
+  /// Merchant types that may use it; empty = all.
+  merchantTypes MerchantType[] @default([])
+  position      Int            @default(0)
+  active        Boolean        @default(true)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  stores        Store[]
 }
 
 /// e.g. Size (required, exactly 1), Sauce (optional, max 2) (§16.3).
@@ -697,6 +922,55 @@ model Modifier {
   group           ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
   @@index([groupId])
+}
+
+enum OrderItemStatus {
+  ACTIVE
+  REMOVED
+  SUBSTITUTED
+}
+
+enum MissingItemAction {
+  SUBSTITUTE
+  REMOVE
+  CANCEL
+}
+
+enum ChangeRequestStatus {
+  PENDING
+  /// Answered (or timed out): see outcome.
+  RESOLVED
+  /// Withdrawn because the order ended first.
+  VOID
+}
+
+/// A change after the customer approved the price (§2A.5): here a missing item, with an optional substitute (§16.15).
+model ChangeRequest {
+  id                  String              @id @default(uuid()) @db.Uuid
+  orderId             String              @db.Uuid
+  orderItemId         String              @db.Uuid
+  status              ChangeRequestStatus @default(PENDING)
+  substituteVariantId String?             @db.Uuid
+  substituteQuantity  Int?
+  /// Substitute snapshot (names, options, unit price) as proposed.
+  substitute          Json?
+  note                String?
+  defaultAction       MissingItemAction
+  expiresAt           DateTime            @db.Timestamptz(3)
+  outcome             MissingItemAction?
+  /// CUSTOMER, or SYSTEM when the default action applied on timeout.
+  decidedByType       String?
+  decidedById         String?             @db.Uuid
+  decidedAt           DateTime?           @db.Timestamptz(3)
+  /// Price difference applied to the order (positive = extra payment, negative = partial refund).
+  amountDeltaMinor    BigInt              @default(0)
+  createdBy           String              @db.Uuid
+  createdAt           DateTime            @default(now()) @db.Timestamptz(3)
+  order               Order               @relation(fields: [orderId], references: [id])
+  orderItem           OrderItem           @relation(fields: [orderItemId], references: [id])
+
+  @@index([orderId])
+  @@index([status, expiresAt])
 }
 
 // ───────────────────────── Addresses (§12.1) ─────────────────────────
@@ -918,6 +1192,10 @@ model Order {
   availabilityConfirmed       Boolean            @default(false)
   /// Customer confirmation pending on a ChangeRequest (§16.15) blocks acceptance and dispatch.
   pendingCustomerConfirmation Boolean            @default(false)
+  /// What happens to a missing item if the customer does not answer in time (chosen at checkout).
+  missingItemDefault          MissingItemAction  @default(REMOVE)
+  /// Sum of accepted item changes (substitutions, removals); totalMinor already includes it.
+  adjustmentsMinor            BigInt             @default(0)
   paymentMethod               String
   assignedRiderId             String?            @db.Uuid
   /// Immutable snapshots (§2A.6): addresses, lines, pricing provenance.
@@ -944,6 +1222,7 @@ model Order {
   quote                       Quote              @relation(fields: [quoteId], references: [id])
   items                       OrderItem[]
   events                      OrderEvent[]
+  changeRequests              ChangeRequest[]
 
   @@index([customerId, createdAt])
   @@index([storeId, fulfilmentStatus])
@@ -952,9 +1231,15 @@ model Order {
 
 /// Immutable item snapshot (§16.3): names, options and prices at order time.
 model OrderItem {
-  id             String  @id @default(uuid()) @db.Uuid
-  orderId        String  @db.Uuid
-  productId      String? @db.Uuid
+  id             String          @id @default(uuid()) @db.Uuid
+  orderId        String          @db.Uuid
+  productId      String?         @db.Uuid
+  variantId      String?         @db.Uuid
+  /// { sku, options: [{ type: { fr, en }, value }] } at order time.
+  variant        Json?
+  status         OrderItemStatus @default(ACTIVE)
+  /// The missing item this one replaces (accepted substitute).
+  replacesItemId String?         @db.Uuid
   nameFr         String
   nameEn         String
   quantity       Int
@@ -962,10 +1247,15 @@ model OrderItem {
   /// [{ groupFr, groupEn, nameFr, nameEn, priceDeltaMinor }]
   options        Json
   lineTotalMinor BigInt
-  ageRestricted  Boolean @default(false)
-  order          Order   @relation(fields: [orderId], references: [id])
+  ageRestricted  Boolean         @default(false)
+  /// Line order within the order: cart order, then accepted substitutes.
+  position       Int
+  order          Order           @relation(fields: [orderId], references: [id])
+  replacesItem   OrderItem?      @relation("Substitution", fields: [replacesItemId], references: [id])
+  replacedBy     OrderItem[]     @relation("Substitution")
+  changeRequests ChangeRequest[]
 
-  @@index([orderId])
+  @@unique([orderId, position])
 }
 
 /// Append-only audit of every state-machine transition (§5.6).

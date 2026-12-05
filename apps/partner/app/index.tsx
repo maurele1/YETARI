@@ -1,33 +1,59 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Button, Card, Header, StatusBadge, Text, colors, spacing, useAccount } from '@yetari/ui/native';
-import { useApiHealth } from '../src/useApiHealth';
+import { Button, Card, Header, StatusBadge, Text, colors, errorText, spacing, useAccount } from '@yetari/ui/native';
+import { catalogue, type MyMerchant } from '../src/catalogue';
 
+/** My stores; tap one for the quick stock and price list (§16.15). */
 export default function Home() {
   const { t } = useAccount();
-  const health = useApiHealth();
-  const badge =
-    health === 'checking'
-      ? { kind: 'pending' as const, label: t('health.checking') }
-      : health === 'up'
-        ? { kind: 'success' as const, label: t('health.ok') }
-        : { kind: 'error' as const, label: t('health.down') };
+  const [merchants, setMerchants] = useState<MyMerchant[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setMerchants(await catalogue.merchants());
+      setError(null);
+    } catch (e) {
+      setError(errorText(t, e));
+    } finally {
+      setLoading(false);
+    }
+  }, [t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <Header title={t('partner.title')} subtitle={t('partner.tagline')}>
         <Button variant="secondary" label={t('common.settings')} onPress={() => router.push('/settings')} style={styles.settings} />
       </Header>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Card style={styles.card}>
-          <Text variant="title">{t('health.title')}</Text>
-          <View style={styles.row}>
-            <Text tone="secondary">{t('health.api')}</Text>
-            <StatusBadge kind={badge.kind} label={badge.label} />
-          </View>
-        </Card>
-        <Button label={t('partner.openStore')} size="default" onPress={() => undefined} />
+      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        {error ? (
+          <Card style={styles.card}>
+            <Text tone="error" accessibilityRole="alert">
+              {error}
+            </Text>
+            <Button variant="secondary" label={t('common.retry')} onPress={load} />
+          </Card>
+        ) : null}
+        {merchants && merchants.length === 0 ? <Text tone="secondary">{t('partner.portal.noStore')}</Text> : null}
+        {merchants?.map((m) => (
+          <Card key={m.id} style={styles.card}>
+            <Text variant="title">{m.displayName}</Text>
+            {m.stores.map((s) => (
+              <Pressable key={s.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/store/[id]', params: { id: s.id, name: s.name } })} style={styles.row}>
+                <Text weight="semibold">{s.name}</Text>
+                <StatusBadge kind={s.status === 'OPEN' ? 'success' : s.status === 'CLOSED' ? 'error' : 'pending'} label={t(`partner.status.${s.status}` as Parameters<typeof t>[0])} />
+              </Pressable>
+            ))}
+          </Card>
+        ))}
       </ScrollView>
     </SafeAreaView>
   );
@@ -35,13 +61,8 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.brand.navy },
-  content: {
-    flexGrow: 1,
-    padding: spacing[4],
-    gap: spacing[4],
-    backgroundColor: colors.surface.background,
-  },
+  content: { flexGrow: 1, padding: spacing[4], gap: spacing[4], backgroundColor: colors.surface.background },
   card: { gap: spacing[3] },
   settings: { alignSelf: 'flex-start', backgroundColor: colors.surface.card, marginTop: spacing[2] },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48, borderTopWidth: 1, borderTopColor: colors.border.subtle, paddingTop: spacing[2] },
 });

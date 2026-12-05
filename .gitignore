@@ -17,3 +17,6 @@ ios/
 
 # Generated Prisma client
 **/src/generated/
+
+# Local photo storage (development)
+.media/

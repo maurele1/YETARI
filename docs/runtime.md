@@ -78,6 +78,18 @@ No new crypto library: OTP, TOTP (RFC 6238), scrypt PIN hashing and AES-256-GCM 
 
 No new server dependency for routing: the OSRM provider uses `fetch`. Map tiles in the admin default to OpenStreetMap (attribution shown); set `NEXT_PUBLIC_MAP_TILE_URL` to use a hosted tile provider in production.
 
+## Dependencies added in step 1.5 and why (CLAUDE.md §19)
+
+| Dependency                          | Why                                                                                                                                                                                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sharp` 0.35.5 (api)                | Product and store photos (§16.15, §2): checks the real image type, removes EXIF (including GPS), and writes small WebP sizes (thumb, medium, large) for low-end phones and weak data. Prebuilt binaries, no system libraries needed. |
+| `exceljs` 4.4.0 (api)               | Excel (.xlsx) import and export of a store catalogue for the partner web portal. CSV uses our own small parser, so no CSV library.                                                                                                   |
+| `expo-camera` 58.0.14 (partner app) | Barcode scanning in the YETARI Partner app (matches Expo SDK 58). Only the camera permission is requested; the microphone is not.                                                                                                    |
+
+No S3 SDK: uploads to an S3-compatible public bucket are signed with our own AWS Signature V4 code (`apps/api/src/media/sigv4.ts`, `node:crypto` + `fetch`).
+
+New settings in `.env.example`: `MEDIA_STORAGE` (`local` in development only, `s3` elsewhere), `MEDIA_LOCAL_DIR`, `MEDIA_PUBLIC_URL`, `S3_*` for the public bucket, and `PORTAL_TIME_ZONE` (admin app, default `Africa/Douala`) for sale times typed in the partner portal.
+
 ### Generated files
 
 - `pnpm gen:api` rewrites `packages/api-client/openapi.json` and `src/schema.gen.ts`; CI runs `pnpm check:openapi` and fails when they are out of date.
