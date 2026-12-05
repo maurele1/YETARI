@@ -182,5 +182,51 @@ Updated at the end of each step (CLAUDE.md §19). Only what was actually run is 
 
 ### Remaining before the next milestone
 
-- Step 1.5: stores and catalogue for all merchant types.
+- Step 1.5: stores and catalogue for all merchant types (done, see below).
 - Founder inputs: confirm the VAT rate and every default price; final list of pilot neighbourhoods drawn on the map; choose a hosted map tile provider and a routing server (OSRM or a paid provider).
+
+## Step 1.5: Stores and catalogue for all merchant types (2026-12-05)
+
+### Implemented
+
+- **Merchants and stores** (§16.15): a merchant (restaurant, grocery, shop/boutique, pharmacy) owns one or more stores; store categories follow the merchant type; merchant terms must be accepted before the catalogue opens. Store page data: logo, cover, French and English descriptions and return policy, return window, minimum order, hide out-of-stock items, landmark, weekly hours, verified badge (set by admin).
+- **Staff permissions per store** (§16.25, §2A.1–2): owners add, change and remove staff with per-store permissions (catalogue, prices, stock, orders, staff); every partner route checks the permission on the server.
+- **Products** for every merchant type: draft / active / archived, brand, category, item class, duplicate, delete (archive when already ordered). Drafts and archived products never reach customers.
+- **Photos** (§16.15): up to 8 per product plus store logo and cover; the real file type is checked, EXIF/GPS removed, WebP sizes made; each photo waits for moderation (admin approves or rejects with a reason). Maximum size from the Rules center (`catalogue.photoMaxBytes`).
+- **Variants**: options, SKU (unique per store), barcode, price, photo, stock tracking on/off, low-stock threshold, archive. Sale prices with start and end; a price-history log; the "before" price shown on a sale must have been charged for `catalogue.saleReferenceMinDays`.
+- **Stock** (§2A.7): per variant, with an append-only movement log (received, count, adjusted, returned, reserved, released, sold). Reservation and release are atomic in SQL: two customers can never take the last unit; cancelling releases it. Low-stock alerts per store.
+- **Prohibited and restricted items**: lists from the Rules center; prohibited items are refused, restricted and age-restricted items wait for admin approval before going live. Customers and staff can report a product; admin reviews reports.
+- **Missing item** (§2A.5, §16.15): the store marks an item missing and may propose a substitute; the customer accepts or refuses, or the pre-chosen default (remove or substitute) applies after `orders.missingItemResponseTimeout`. Order lines stay immutable (only their status can change from active to removed or substituted, enforced by a database trigger), and the order total never changes: the difference is recorded as an adjustment and the API returns `amountDue`. Order lines keep a fixed position (cart order, then substitutes).
+- **YETARI Partner web portal** (inside the admin app, own sign-in and cookies): home with the partner's stores, legal terms, product list with search and quick price/stock changes, product page (details, photos, variants, sale prices, stock and its history), new product, store page settings and hours, staff, CSV/Excel import with a line-by-line preview then apply, CSV/Excel export, bulk price changes (percentage or fixed amount, preview first, half-up rounding).
+- **Admin catalogue page**: photo and product moderation, reports, verified badge, categories.
+- **YETARI Partner app**: list of the partner's stores, quick stock and price list per store (receive stock, set the counted quantity, mark in/out of stock, change a price), barcode scanning that opens the matching item.
+- **i18n**: about 250 new French and English messages (782 keys in total, fr and en 100 %).
+
+### Simulated or pending
+
+- **S3 storage** is written (Signature V4, no SDK) but was not tested against a real bucket; tests and the browser check used local storage.
+- **Payment side of changes**: when a substitute costs more or less, the difference is recorded on the order (`adjustmentsMinor`, `amountDue`); charging or refunding it comes with the payments step. Delivery fees are not recomputed after a change.
+- **Stock reservation after an online payment**: if the stock is gone when a delayed payment succeeds, the reconciliation and refund path comes with step 2.1.
+- The customer-side product list is filtered in memory after the database query (fine for pilot catalogue sizes, to be moved into SQL later).
+- The **admin catalogue page** was type-checked and built but not opened in a browser (staff sign-in needs MFA in the headless check).
+- The **barcode scanner** in the Partner app was type-checked and linted but not tried on a phone; it needs a device or an EAS build.
+- The local development database needs `pnpm --filter @yetari/api db:reset` to pick up this step's migration (a reset needs the owner's consent, so it was not run here). The migration was applied to fresh databases and checked against `schema.prisma` with `prisma migrate diff` (no difference).
+- Docker was not available here; checks ran against local PostgreSQL 16 + PostGIS and Redis.
+
+### Commands actually run and results
+
+| Command                                                                                | Result                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm typecheck`, `pnpm lint`                                                          | 18/18 tasks passed each                                                                                                                                                                                                                                                                                                                                                 |
+| `pnpm test` (unit)                                                                     | api 206, money 35, ui 26, api-client 12, i18n 10, config 6: all passed                                                                                                                                                                                                                                                                                                  |
+| `pnpm test:integration` (real PostGIS + Redis, fresh database)                         | 12 files, 233 tests passed (3 runs in a row), including 16 catalogue and stock tests: last-unit race, 6 parallel orders on 3 units, release on cancel, low-stock alerts, sale prices and history, prohibited and restricted items, reports, photos (WebP, no EXIF), staff permissions, substitute with an unchanged total, timeout default, import, bulk price rounding |
+| `pnpm check:constants`, `pnpm check:i18n`, `pnpm check:contrast`, `pnpm check:openapi` | Passed (i18n: 782 keys)                                                                                                                                                                                                                                                                                                                                                 |
+| `pnpm build`                                                                           | 7/7 tasks passed                                                                                                                                                                                                                                                                                                                                                        |
+| `prisma migrate deploy` + `prisma migrate diff --exit-code` on a new database          | All migrations applied; no difference with the schema                                                                                                                                                                                                                                                                                                                   |
+| Admin `next build` + `next start` with the API, headless browser (partner portal)      | Signed in, accepted terms, created a product, added a variant, uploaded a photo, moved stock, imported a file with errors then a corrected one, bulk price preview, store settings, staff, export: no page errors                                                                                                                                                       |
+
+### Remaining before the next milestone
+
+- Step 1.6: minimal working interfaces for the delivery products (`BUILD_PLAN.md`).
+- Founder inputs: the prohibited and restricted item lists, the minimum days for a sale "before" price, the missing-item response time, and the maximum photo size (all in the Rules center, defaults proposed).
+- Try the barcode scanner on an Android phone and connect a real S3-compatible bucket before the pilot.
