@@ -1,28 +1,36 @@
 import { useEffect, useState } from 'react';
 import * as Location from 'expo-location';
+import { useAccount } from '@yetari/ui/native';
+import { MIN_DISTANCE_M, MIN_INTERVAL_MS, startBackground, stopBackground } from './backgroundLocation';
 import { queueLocation } from './rider';
 
-const MIN_INTERVAL_MS = 15_000; // not-a-rule: sampling floor to spare battery and data; freshness rules live on the server
-const MIN_DISTANCE_M = 25; // not-a-rule: sampling floor
+export type SenderState = 'off' | 'denied' | 'foreground' | 'background';
 
 /**
- * While the rider is online and the app is open, send positions (foreground
- * only in step 1.6; background tracking comes with the rider app hardening).
+ * While the rider is online, send positions (§12.3): in the background with
+ * a visible notification when the rider allows it, otherwise while the app is
+ * open. Going offline stops everything.
  */
-export function useLocationSender(enabled: boolean): 'off' | 'denied' | 'on' {
-  const [state, setState] = useState<'off' | 'denied' | 'on'>('off');
+export function useLocationSender(enabled: boolean): SenderState {
+  const { t } = useAccount();
+  const [state, setState] = useState<SenderState>('off');
   useEffect(() => {
-    if (!enabled) {
-      setState('off');
-      return;
-    }
     let sub: Location.LocationSubscription | null = null;
     let cancelled = false;
+    if (!enabled) {
+      setState('off');
+      void stopBackground();
+      return;
+    }
     void (async () => {
       const perm = await Location.requestForegroundPermissionsAsync();
       if (cancelled) return;
       if (!perm.granted) return setState('denied');
-      setState('on');
+      if (await startBackground({ title: t('rider.location.serviceTitle'), body: t('rider.location.serviceBody') }).catch(() => false)) {
+        if (!cancelled) setState('background');
+        return;
+      }
+      setState('foreground');
       sub = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, timeInterval: MIN_INTERVAL_MS, distanceInterval: MIN_DISTANCE_M }, (pos) => {
         void queueLocation({
           lat: pos.coords.latitude,
@@ -37,6 +45,6 @@ export function useLocationSender(enabled: boolean): 'off' | 'denied' | 'on' {
       cancelled = true;
       sub?.remove();
     };
-  }, [enabled]);
+  }, [enabled, t]);
   return state;
 }

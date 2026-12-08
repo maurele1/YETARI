@@ -112,6 +112,19 @@ New settings in `.env.example`: `S3_PRIVATE_BUCKET` (private bucket for proof ph
 - `pnpm gen:api` rewrites `packages/api-client/openapi.json` and `src/schema.gen.ts`; CI runs `pnpm check:openapi` and fails when they are out of date.
 - `pnpm --filter @yetari/api docs:states` rewrites `docs/state-machines.md`; a unit test fails when it is out of date.
 
+## Dependencies added in step 1.7 and why (CLAUDE.md §19)
+
+| Dependency                          | Why                                                                                                                                                                                                                                                       |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bullmq` 6.7.8 (api)                | The `dispatch` queue named in CLAUDE.md §11: offer expiry at the exact time, the next dispatch round, and the retry after "no rider found". Jobs survive an API restart in Redis (uses the existing `ioredis`). A periodic sweep catches anything missed. |
+| `expo-task-manager` 58.0.14 (rider) | Background location while the rider is online (§12.3), with the visible Android notification that the OS requires. If the rider does not allow "all the time", positions are sent only while the app is open, and the home screen says so.                |
+
+`expo-task-manager` matches Expo SDK 58. **No map SDK was added.** The rider and customer apps draw a small map from plain map tile images (`TileMap` in `@yetari/ui/native`), with markers, the zone outline when only a zone was given, and a guide line. It works the same on Android and the web, and needs no API key. The tile server comes from `EXPO_PUBLIC_MAP_TILE_URL` (OpenStreetMap by default, for development only: the provider for the pilot is still to be chosen, §16.22). Turn-by-turn navigation stays in Google Maps or Waze.
+
+Interface constants marked `// not-a-rule:`: map tile size, zoom range, padding and marker size; the customer's live location sampling (every 10 s or 15 m); the customer's screen refreshes the rider's position every 20 s. All dispatch values (automatic on/off, radius step, lead time, retry interval, comparable window, quality weights, new-partner threshold, quality window, fairness, arrival radius) are new Rules center entries.
+
+New settings in `.env.example`: `CALL_PROVIDER` (`direct`: the server gives the real number during the active window and logs it; a masked-calling provider plugs in behind the `CallProvider` interface), `QUEUE_PREFIX` (Redis key prefix for queues), `JOBS_WORKER` (`off` on API instances that must not run queue jobs), `DISPATCH_SWEEP_SECONDS` (safety sweep interval; 0 turns it off, as in tests).
+
 ## Node 26 LTS evaluation (step 1.1)
 
 Node 26.14.0 (LTS "Lithium", released 2026-11-30) was tested on a copy of this repo:

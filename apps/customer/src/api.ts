@@ -52,6 +52,10 @@ export const api = {
   answer: (orderId: string, crId: string, choice: 'SUBSTITUTE' | 'REMOVE' | 'CANCEL') => auth.request<Order>('POST', `/v1/orders/${orderId}/change-requests/${crId}/answer`, { choice }),
   reorder: (id: string) => auth.request<Reorder>('GET', `/v1/orders/${id}/reorder`),
   parcelOptions: (country: string) => auth.request<Schemas['ParcelOptions']>('GET', `/v1/parcels/options?${qs({ country })}`),
+  /** The number to dial comes from the server while the order is active; each request is logged (§16.6). */
+  call: (orderId: string, to: 'PICKUP' | 'RIDER') => auth.request<Schemas['CallResult']>('POST', `/v1/orders/${orderId}/call`, { to, as: 'CUSTOMER' }),
+  shareLocation: (orderId: string, p: Schemas['LiveLocationInput']) => auth.request<unknown>('PUT', `/v1/orders/${orderId}/live-location`, p),
+  stopSharing: (orderId: string) => auth.request<unknown>('DELETE', `/v1/orders/${orderId}/live-location`),
   /** Development builds only: the API refuses it elsewhere (payments arrive in Phase 2). */
   devPay: (id: string) => auth.request<Order>('POST', `/v1/dev/orders/${id}/pay`),
 };
@@ -65,3 +69,7 @@ export const drafts: DraftStorage = AsyncStorage;
 export const live = createLiveClient({ baseUrl: apiUrl, token: () => auth.accessToken() });
 
 export const name = (n: { fr: string; en: string }, locale: string) => (locale.startsWith('en') ? n.en : n.fr) || n.fr;
+
+/** Map tiles (MapsProvider choice pending, §16.22); OpenStreetMap until a provider is chosen. */
+export const mapTiles = process.env.EXPO_PUBLIC_MAP_TILE_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const mapAttribution = process.env.EXPO_PUBLIC_MAP_ATTRIBUTION ?? '© OpenStreetMap';

@@ -1,33 +1,41 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { AuthError } from '@yetari/api-client';
-import { Button, Card, ErrorNotice, Field, Screen, StatusBadge, Text, colors, errorText, formatMoney, formatTime, radius, spacing, useAccount, useLive, useResource } from '@yetari/ui/native';
+import { Button, Card, ErrorNotice, Field, Screen, StatusBadge, Text, TileMap, colors, errorText, formatMoney, formatTime, radius, spacing, useAccount, useLive, useResource, type MapPoint } from '@yetari/ui/native';
 import { auth } from '../../src/account';
-import { call, name, navigateTo, rider, type RiderJob } from '../../src/rider';
+import { mapAttribution, mapTiles, name, navigateTo, rider, type JobStop } from '../../src/rider';
 
 const PHOTO_WIDTH = 1024; // not-a-rule: upload size for weak data (§12); the server re-encodes to WebP
 const PHOTO_QUALITY = 0.6; // not-a-rule: JPEG quality before upload
 
-/** Address block with the two big actions a rider needs: navigate and call (§2). */
-function Stop({ title, stop, who }: { title: string; stop: NonNullable<RiderJob['pickup']>; who: string }) {
+/**
+ * A stop with the two big actions a rider needs (§2, §16.23): navigate (the
+ * phone's own maps app) and call through the server, which only gives the
+ * number while the job is active and logs it (§16.6).
+ */
+function Stop({ title, stop, arrivedAt, onCall, calling, canCall }: { title: string; stop: JobStop; arrivedAt: string | null; onCall: () => void; calling: boolean; canCall: boolean }) {
   const { t, locale } = useAccount();
   return (
     <Card style={styles.card}>
       <Text weight="semibold" tone="secondary">
         {title}
       </Text>
-      <Text variant="mission">{stop.storeName ?? stop.contactName}</Text>
+      <Text variant="mission">{stop.name}</Text>
       <Text variant="title">{stop.landmark}</Text>
       <Text tone="secondary">
         {stop.quartier} · {name(stop.zoneName, locale)}
         {stop.details ? ` · ${stop.details}` : ''}
       </Text>
+      {stop.approximate ? <Text tone="error">{t('rider.job.approximate')}</Text> : null}
+      {arrivedAt ? <StatusBadge kind="success" label={t('rider.job.arrived', { time: formatTime(arrivedAt, locale) })} /> : null}
+      {arrivedAt && stop.approximate ? <Text weight="semibold">{t('rider.job.arrivedApproximate')}</Text> : null}
       <View style={styles.pair}>
         <Button variant="secondary" size="large" label={t('rider.job.navigate')} onPress={() => navigateTo(stop.location, stop.landmark)} style={styles.flex} />
-        <Button variant="secondary" size="large" label={t('rider.job.call', { who })} onPress={() => call(stop.contactPhone)} style={styles.flex} />
+        {canCall ? <Button variant="secondary" size="large" label={t('rider.job.callShort')} loading={calling} onPress={onCall} style={styles.flex} /> : null}
       </View>
     </Card>
   );
@@ -51,11 +59,19 @@ export default function JobScreen() {
   const [failing, setFailing] = useState(false);
   const [reason, setReason] = useState('');
 
-  useLive(me.data ? `user:${me.data.user.id}` : null, ['job.changed'], (h) => {
+  const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    void (async () => {
+      const pos = (await Location.getLastKnownPositionAsync().catch(() => null)) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null));
+      if (pos) setHere({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+    })();
+  }, [job.data?.version, job.data?.route?.distanceMeters]);
+
+  useLive(me.data ? `user:${me.data.user.id}` : null, ['job.changed', 'job.location'], (h) => {
     if (h.resync || h.orderId === id) void job.reload();
   });
 
-  const run = async (label: string, fn: () => Promise<unknown>) => {
+  const run = async (label: string, fn: () => Promise<unknown>, reload = true) => {
     setBusy(label);
     setError(null);
     setMessage(null);
@@ -66,7 +82,7 @@ export default function JobScreen() {
       else setError(e);
     } finally {
       setBusy(null);
-      await job.reload();
+      if (reload) await job.reload();
     }
   };
 
@@ -101,6 +117,12 @@ export default function JobScreen() {
   const onTheWay = s === 'PICKED_UP';
   const finished = s === 'DELIVERED' || s === 'FAILED' || s === 'CANCELLED';
   const needsPhoto = j.proofPhotoRequired && !j.proofPhoto;
+  const target = atStore ? j.pickup : onTheWay ? j.dropoff : null;
+  const points: MapPoint[] = [];
+  if (here && !finished) points.push({ id: 'me', ...here, mark: t('rider.map.meMark'), tone: 'navy' });
+  if (target) points.push({ id: 'target', ...target.location, mark: atStore ? t('rider.map.pickupMark') : t('rider.map.dropoffMark'), tone: 'gold' });
+  if (onTheWay && j.customerLive) points.push({ id: 'live', ...j.customerLive.location, mark: t('rider.map.liveMark'), tone: 'success' });
+  const callStop = (to: 'PICKUP' | 'DROPOFF') => void run(`call-${to}`, () => rider.call(id, to), false);
 
   let primary: { key: string; label: string; onPress: () => void; disabled?: boolean } | null = null;
   if (atStore) primary = { key: 'pickup', label: t('rider.job.pickedUp'), onPress: () => void run('pickup', () => rider.pickup(j)), disabled: s !== 'READY_FOR_PICKUP' };
@@ -123,11 +145,38 @@ export default function JobScreen() {
           {message}
         </Text>
       ) : null}
-      {atStore && j.pickup ? <Stop title={t('rider.job.pickupAt')} stop={j.pickup} who={t('rider.job.store')} /> : null}
+      {target && points.length > 0 ? (
+        <Card style={styles.card}>
+          <TileMap
+            points={points}
+            area={target.approximate ? (target.area?.coordinates ?? null) : null}
+            line={points.some((p) => p.id === 'me') ? ['me', 'target'] : null}
+            tileUrl={mapTiles}
+            attribution={mapAttribution}
+            accessibilityLabel={t('rider.map.label', { place: target.landmark })}
+          />
+          <Text variant="bodySmall" tone="secondary">
+            {t('rider.map.legend')}
+            {onTheWay && j.customerLive ? ` ${t('rider.map.legendLive', { time: formatTime(j.customerLive.locationAt, locale) })}` : ''}
+          </Text>
+          {j.route ? (
+            <Text weight="semibold">
+              {t(j.route.fallback ? 'rider.job.routeApprox' : 'rider.job.route', {
+                km: (j.route.distanceMeters / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }),
+                minutes: Math.max(1, Math.round(j.route.durationSeconds / 60)),
+              })}
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
+      {atStore && j.pickup ? <Stop title={t('rider.job.pickupAt')} stop={j.pickup} arrivedAt={j.arrivedAtPickupAt} canCall={j.canCall} calling={busy === 'call-PICKUP'} onCall={() => callStop('PICKUP')} /> : null}
       {atStore && s !== 'READY_FOR_PICKUP' ? (
         <StatusBadge kind="pending" label={j.estimatedReadyAt ? t('rider.job.readyAt', { time: formatTime(j.estimatedReadyAt, locale) }) : t('rider.job.notReady')} />
       ) : null}
-      {(onTheWay || finished) && j.dropoff ? <Stop title={t('rider.job.deliverTo')} stop={j.dropoff} who={t('rider.job.customer')} /> : null}
+      {(onTheWay || finished) && j.dropoff ? (
+        <Stop title={t('rider.job.deliverTo')} stop={j.dropoff} arrivedAt={j.arrivedAtDropoffAt} canCall={j.canCall} calling={busy === 'call-DROPOFF'} onCall={() => callStop('DROPOFF')} />
+      ) : null}
+      {finished && !j.dropoff ? <Text tone="secondary">{t('rider.job.placesHidden')}</Text> : null}
 
       <Card style={styles.card}>
         <Text weight="semibold">{t('rider.job.items')}</Text>

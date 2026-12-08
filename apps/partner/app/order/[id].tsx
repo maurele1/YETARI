@@ -205,6 +205,13 @@ export default function OrderScreen() {
         </View>
       ) : null}
 
+      {['PLACED', 'MERCHANT_ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'PICKED_UP'].includes(status) ? (
+        <View style={screenStyles.wrap}>
+          <Chip label={t('partner.order.callCustomer')} onPress={() => void run('call', (cur) => orders.call(cur.id, 'CUSTOMER'))} />
+          {!pickup ? <Chip label={t('partner.order.callRider')} onPress={() => void run('call', (cur) => orders.call(cur.id, 'RIDER'))} /> : null}
+        </View>
+      ) : null}
+
       {message ? (
         <Text weight="semibold" accessibilityLiveRegion="polite">
           {message}
