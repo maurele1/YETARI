@@ -99,3 +99,4 @@ export function moduleAvailable(snapshot: SwitchesSnapshot | null, moduleId: str
 export type { AppName, MaintenanceNotice, SwitchesSnapshot } from '@yetari/shared-types';
 export * from './auth';
 export * from './rest';
+export * from './live';

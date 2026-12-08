@@ -23,7 +23,7 @@ export class MessagingService {
   ) {}
 
   async send(
-    channel: Channel,
+    channel: Exclude<Channel, 'PUSH'>,
     to: string,
     template: { text: MessageKey; subject?: MessageKey },
     params: MessageParams,

@@ -168,6 +168,8 @@ export const StoreListQuery = z.object({
   city: Id,
   category: z.string().max(60).optional(),
   type: z.enum(MERCHANT_TYPES).optional(),
+  /** Only stores offering this way of getting the order (§2B.3 filters). */
+  fulfilment: z.enum(['DELIVERY', 'PICKUP']).optional(),
   cursor: Cursor.optional(),
   limit: z.coerce.number().int().min(1).max(50).optional(),
 });
@@ -600,6 +602,10 @@ export const Order = z
     amountDue: Money,
     pendingCustomerConfirmation: z.boolean(),
     changeRequests: z.array(z.lazy(() => ChangeRequestDto)),
+    /** Set by the merchant with the preparation time (§5.2). */
+    estimatedReadyAt: z.iso.datetime().nullable(),
+    handoverVerified: z.boolean(),
+    proofPhoto: z.boolean(),
     version: z.number().int(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
@@ -642,6 +648,8 @@ export const TransitionInput = z
     reason: optionalText(500),
     /** Expected order version (optimistic concurrency, §12.4). */
     version: z.number().int().optional(),
+    /** PREPARING: minutes until ready, announced by the merchant (§5.2). */
+    prepMinutes: z.number().int().min(1).max(24 * 60).optional(),
   })
   .meta({ id: 'TransitionInput' });
 export const AgeCheckInput = z.object({ result: z.enum(['PASSED', 'REFUSED']), as: z.enum(['MERCHANT', 'RIDER']) }).meta({ id: 'AgeCheckInput' });

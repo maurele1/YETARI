@@ -258,7 +258,10 @@ describe('Catalogue, quotes and orders', () => {
       const rider = await memberSession(app, [{ role: 'RIDER', scopeType: 'CITY', scopeId: t.cityId }], 'rider');
       const intruder = await memberSession(app, [{ role: 'RIDER', scopeType: 'CITY', scopeId: t.cityId }], 'rider');
       await move(owner, o.id, { machine: 'FULFILMENT', to: 'MERCHANT_ACCEPTED', as: 'MERCHANT' }).expect(200);
-      await state.transition(o.id, { machine: 'ASSIGNMENT', to: 'OFFERED', actor: SYSTEM });
+      const offered = await state.transition(o.id, { machine: 'ASSIGNMENT', to: 'OFFERED', actor: SYSTEM });
+      await app.get(PrismaService).dispatchOffer.create({ data: { orderId: o.id, riderId: rider.userId, assignmentVersion: offered.assignmentVersion, expiresAt: new Date(Date.now() + 60_000) } });
+      // Only the rider the job was offered to can take it (§9).
+      expect((await move(intruder, o.id, { machine: 'ASSIGNMENT', to: 'ASSIGNED', as: 'RIDER' }).expect(409)).body.guard).toBe('pendingOfferForActor');
       const assigned = (await move(rider, o.id, { machine: 'ASSIGNMENT', to: 'ASSIGNED', as: 'RIDER' }).expect(200)).body;
       expect(assigned.assignmentStatus).toBe('ASSIGNED');
       await move(owner, o.id, { machine: 'FULFILMENT', to: 'PREPARING', as: 'MERCHANT' }).expect(200);

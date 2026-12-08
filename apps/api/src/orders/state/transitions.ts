@@ -28,6 +28,8 @@ export type Guard =
   | 'customerOnlyBeforeAcceptance'
   | 'cashPayment'
   | 'dispatchPrerequisites'
+  | 'pendingOfferForActor'
+  | 'riderHasNoActiveJob'
   | 'notPickedUp';
 
 export interface Transition<S extends string> {
@@ -73,8 +75,8 @@ export const PAYMENT: readonly Transition<PaymentStatus>[] = [
 
 export const ASSIGNMENT: readonly Transition<AssignmentStatus>[] = [
   { from: ['UNASSIGNED'], to: 'OFFERED', actors: ['SYSTEM', 'SUPPORT'], guards: ['deliveryOrder', 'dispatchPrerequisites'], note: 'Dispatcher/system. PICKUP orders never enter dispatch.' },
-  { from: ['OFFERED'], to: 'ASSIGNED', actors: ['RIDER'], guards: ['dispatchPrerequisites'], note: 'Rider accepts; atomic (row lock + version).' },
-  { from: ['OFFERED'], to: 'EXPIRED', actors: ['SYSTEM', 'RIDER'], guards: [], note: 'Timeout or reject.' },
+  { from: ['OFFERED'], to: 'ASSIGNED', actors: ['RIDER'], guards: ['dispatchPrerequisites', 'pendingOfferForActor', 'riderHasNoActiveJob'], note: 'Rider accepts their offer; atomic (row lock + assignment version).' },
+  { from: ['OFFERED'], to: 'EXPIRED', actors: ['SYSTEM', 'RIDER'], guards: ['pendingOfferForActor'], note: 'Timeout or reject.' },
   { from: ['EXPIRED', 'RELEASED'], to: 'OFFERED', actors: ['SYSTEM', 'SUPPORT'], guards: ['dispatchPrerequisites'], note: 'Next rider / larger radius.' },
   { from: ['EXPIRED', 'RELEASED'], to: 'UNASSIGNED', actors: ['SYSTEM', 'SUPPORT'], guards: [], note: 'Manual queue.' },
   { from: ['ASSIGNED'], to: 'RELEASED', actors: ['RIDER', 'SUPPORT', 'SYSTEM'], guards: ['assignedToActor', 'notPickedUp', 'reasonRequiredUnlessCustomer'], note: 'Rider drops before pickup; admin reassigns with reason.' },
@@ -116,7 +118,7 @@ export const GUARD_DOCS: Record<Guard, string> = {
   pickupOrDineIn: 'fulfilmentMethod PICKUP or DINE_IN.',
   pickupOrder: 'fulfilmentMethod PICKUP.',
   assignedToActor: 'A rider acts only on an order assigned to them (support and system are not limited).',
-  handoverVerifiedOrSupport: 'Delivery/pickup code verified (§10.3, step 1.7), or support override with a reason.',
+  handoverVerifiedOrSupport: 'Delivery/pickup code verified (§10.3), or support override with a reason.',
   paymentSucceeded: 'Payment SUCCEEDED (prepaid, at the door, or cash collected).',
   ageCheckDone: 'Age-restricted items: ID checked at handover (§16.48).',
   reasonRequired: 'A reason is required.',
@@ -124,5 +126,7 @@ export const GUARD_DOCS: Record<Guard, string> = {
   customerOnlyBeforeAcceptance: 'The customer may cancel only before MERCHANT_ACCEPTED.',
   cashPayment: 'Payment method is CASH.',
   dispatchPrerequisites: 'Fulfilment ≥ PLACED and not finished, payment OK (cash or SUCCEEDED), pharmacy checks passed, no pending customer confirmation (§5.4).',
+  pendingOfferForActor: 'A rider needs their own pending, unexpired offer made for the current assignment version (§9); system is not limited.',
+  riderHasNoActiveJob: 'Pilot rule: one active delivery per rider (§9).',
   notPickedUp: 'Not yet PICKED_UP.',
 };

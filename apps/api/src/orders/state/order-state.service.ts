@@ -6,6 +6,7 @@ import { AssignmentStatus, FulfilmentStatus, PaymentStatus, PrescriptionStatus, 
 import { PrismaService } from '../../prisma/prisma.service';
 import { RulesService } from '../../rules/rules.service';
 import { StockService } from '../../catalogue/stock.service';
+import { OrderEvents } from '../order-events';
 import { findTransitions, MACHINE_FIELD, TERMINAL_FULFILMENT, type ActorType, type Guard, type Transition } from './transitions';
 
 export interface Actor {
@@ -21,6 +22,8 @@ export interface TransitionRequest {
   reason?: string | null;
   /** Optimistic concurrency: refuse when the order changed since the caller read it (§12.4). */
   expectedVersion?: number;
+  /** PREPARING: preparation time announced by the merchant (§5.2); the store average when absent. */
+  prepMinutes?: number;
 }
 
 type Tx = Prisma.TransactionClient;
@@ -34,6 +37,8 @@ const STATES: Record<OrderMachine, readonly string[]> = {
 
 const FULFILMENT_RANK: readonly string[] = ['CREATED', 'PLACED', 'MERCHANT_ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'PICKED_UP'];
 export const MERCHANT_ACCEPTANCE_TIMEOUT = 'MERCHANT_ACCEPTANCE_TIMEOUT';
+export const OFFER_TIMEOUT = 'OFFER_TIMEOUT';
+const MS_PER_MINUTE = 60_000; // not-a-rule: unit conversion
 
 /**
  * The only code that changes fulfilment, payment, assignment and prescription
@@ -52,11 +57,22 @@ export class OrderStateService {
     private readonly rules: RulesService,
     private readonly audit: AuditService,
     private readonly stock: StockService,
+    private readonly events: OrderEvents,
   ) {}
 
+  /** With a caller's transaction, the caller announces the change after commit (`announce`). */
   async transition(orderId: string, req: TransitionRequest, tx?: Tx): Promise<Order> {
     if (tx) return this.inTx(tx, orderId, req);
-    return this.prisma.$transaction((t) => this.inTx(t, orderId, req));
+    const seen: { riderBefore: string | null } = { riderBefore: null };
+    const o = await this.prisma.$transaction((t) => this.inTx(t, orderId, req, seen));
+    // A rider who just lost the job (release, cancellation) still hears about it.
+    this.announce(o, `${req.machine}:${req.to}`, seen.riderBefore);
+    return o;
+  }
+
+  /** Live hint and listeners, after commit (§12.4). */
+  announce(o: Pick<Order, 'id' | 'version' | 'customerId' | 'storeId' | 'assignedRiderId' | 'cityId'>, change: string, extraRiderId?: string | null) {
+    this.events.changed({ orderId: o.id, version: o.version, customerId: o.customerId, storeId: o.storeId, cityId: o.cityId, assignedRiderId: o.assignedRiderId ?? extraRiderId ?? null, change });
   }
 
   /** First event of every order (§5.6): NONE → CREATED. */
@@ -73,9 +89,10 @@ export class OrderStateService {
     return order;
   }
 
-  private async inTx(tx: Tx, orderId: string, req: TransitionRequest): Promise<Order> {
+  private async inTx(tx: Tx, orderId: string, req: TransitionRequest, seen?: { riderBefore: string | null }): Promise<Order> {
     if (!STATES[req.machine]?.includes(req.to)) throw badRequest('STATE_INVALID');
     let order = await this.lock(tx, orderId);
+    if (seen) seen.riderBefore = order.assignedRiderId;
     if (req.expectedVersion !== undefined && req.expectedVersion !== order.version) throw conflict('VERSION_CONFLICT', { version: order.version });
     order = await this.apply(tx, order, req);
     return this.cascade(tx, order, req);
@@ -91,7 +108,7 @@ export class OrderStateService {
     let failed: Guard | null = null;
     let passed: Transition<string> | null = null;
     for (const row of forActor) {
-      const bad = await this.firstFailingGuard(order, row, req);
+      const bad = await this.firstFailingGuard(tx, order, row, req);
       if (!bad) {
         passed = row;
         break;
@@ -102,15 +119,43 @@ export class OrderStateService {
 
     const data: Prisma.OrderUpdateInput = { [field]: req.to, version: { increment: 1 } };
     if (req.machine === 'ASSIGNMENT') {
+      data.assignmentVersion = { increment: 1 };
       if (req.to === 'ASSIGNED') data.assignedRiderId = req.actor.id;
       if (req.to === 'RELEASED' || req.to === 'UNASSIGNED') data.assignedRiderId = null;
     }
+    if (req.machine === 'FULFILMENT' && req.to === 'PREPARING') data.estimatedReadyAt = new Date(Date.now() + (await this.prepMinutes(tx, order, req.prepMinutes)) * MS_PER_MINUTE);
+    if (req.machine === 'FULFILMENT' && req.to === 'READY_FOR_PICKUP') data.estimatedReadyAt = new Date();
     const updated = await tx.order.update({ where: { id: order.id }, data });
     await tx.orderEvent.create({
       data: { orderId: order.id, machine: req.machine, actorType: req.actor.type, actorId: req.actor.id, fromState: from, toState: req.to, reason: req.reason?.trim() || null },
     });
+    if (req.machine === 'ASSIGNMENT') await this.offerEffects(tx, order, req);
     if (req.machine === 'FULFILMENT') return this.stockEffects(tx, updated, req.to);
     return updated;
+  }
+
+  private async prepMinutes(tx: Tx, order: Order, announced: number | undefined): Promise<number> {
+    if (announced !== undefined) return announced;
+    if (!order.storeId) return 0;
+    const s = await tx.store.findUnique({ where: { id: order.storeId }, select: { avgPrepMinutes: true, busyExtraMinutes: true, status: true } });
+    return s ? s.avgPrepMinutes + (s.status === 'BUSY' ? s.busyExtraMinutes : 0) : 0;
+  }
+
+  /**
+   * Offers follow the assignment (§9): the rider's own offer becomes ACCEPTED or
+   * REJECTED; every other pending offer of the order is INVALIDATED, so an older
+   * offer can never be accepted after a reassignment.
+   */
+  private async offerEffects(tx: Tx, order: Order, req: TransitionRequest) {
+    const now = new Date();
+    if (req.actor.type === 'RIDER' && req.actor.id && (req.to === 'ASSIGNED' || req.to === 'EXPIRED')) {
+      await tx.dispatchOffer.updateMany({
+        where: { orderId: order.id, riderId: req.actor.id, outcome: 'PENDING', assignmentVersion: order.assignmentVersion },
+        data: { outcome: req.to === 'ASSIGNED' ? 'ACCEPTED' : 'REJECTED', respondedAt: now },
+      });
+    }
+    const timedOut = req.actor.type === 'SYSTEM' && req.to === 'EXPIRED' && req.reason === OFFER_TIMEOUT;
+    await tx.dispatchOffer.updateMany({ where: { orderId: order.id, outcome: 'PENDING' }, data: { outcome: timedOut ? 'TIMEOUT' : 'INVALIDATED', respondedAt: now } });
   }
 
   /**
@@ -168,7 +213,7 @@ export class OrderStateService {
     }
   }
 
-  private async firstFailingGuard(o: Order, row: Transition<string>, req: TransitionRequest): Promise<Guard | null> {
+  private async firstFailingGuard(tx: Tx, o: Order, row: Transition<string>, req: TransitionRequest): Promise<Guard | null> {
     const reason = req.reason?.trim();
     const isMerchantOrder = o.type !== 'PARCEL';
     for (const g of row.guards) {
@@ -224,6 +269,17 @@ export class OrderStateService {
           break;
         case 'notPickedUp':
           ok = FULFILMENT_RANK.indexOf(o.fulfilmentStatus) < FULFILMENT_RANK.indexOf('PICKED_UP');
+          break;
+        case 'pendingOfferForActor':
+          ok =
+            req.actor.type !== 'RIDER' ||
+            (req.actor.id !== null &&
+              (await tx.dispatchOffer.count({ where: { orderId: o.id, riderId: req.actor.id, outcome: 'PENDING', assignmentVersion: o.assignmentVersion, expiresAt: { gt: new Date() } } })) > 0);
+          break;
+        case 'riderHasNoActiveJob':
+          // The rider's presence row is locked first, so two accepts by one rider run one after the other.
+          if (req.actor.id) await tx.$queryRaw`SELECT "userId" FROM "RiderPresence" WHERE "userId" = ${req.actor.id}::uuid FOR UPDATE`;
+          ok = req.actor.id === null || (await tx.order.count({ where: { assignedRiderId: req.actor.id, assignmentStatus: 'ASSIGNED', fulfilmentStatus: { notIn: [...TERMINAL_FULFILMENT] }, id: { not: o.id } } })) === 0;
           break;
         case 'dispatchPrerequisites':
           ok =

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { CodeSent, LegalRef, SessionRow } from '@yetari/api-client';
 import { languageName, supportedLocales } from '@yetari/i18n';
@@ -11,15 +11,19 @@ import { errorText, useAccount } from './context';
 import { Field } from './Field';
 
 /**
- * Settings (§2C.1, §12.8, §16.20): language (immediate, saved on the server),
- * signed-in devices, sign out everywhere, PIN for this device (after a fresh
- * code), accepted legal texts, sign out.
+ * Settings (§2C.1, §12.8, §16.20): profile, language (immediate, saved on the
+ * server), notifications and marketing consent, signed-in devices, sign out
+ * everywhere, PIN for this device (after a fresh code), accepted legal texts,
+ * about, sign out. Each app adds its own sections (§2C.2–2C.5) through
+ * `sections`.
  */
-export function SettingsScreen() {
+export function SettingsScreen({ sections, about }: { sections?: ReactNode; about?: { version: string; place?: string | null } } = {}) {
   const { t, auth, locale, setLanguage, setSignedIn } = useAccount();
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
   const [accepted, setAccepted] = useState<(LegalRef & { acceptedAt: string })[]>([]);
   const [pinSet, setPinSet] = useState(false);
+  const [profile, setProfile] = useState<{ displayName: string; phone: string | null; email: string | null; marketingConsent: boolean } | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [stepUp, setStepUp] = useState<CodeSent | null>(null);
@@ -34,6 +38,8 @@ export function SettingsScreen() {
       setSessions(s);
       setAccepted(legal.accepted);
       setPinSet(me.user.pinSet);
+      setProfile({ displayName: me.user.displayName ?? '', phone: me.user.phone, email: me.user.email, marketingConsent: me.user.marketingConsent });
+      setNameDraft(me.user.displayName ?? '');
     } catch (e) {
       setError(errorText(t, e));
     }
@@ -83,6 +89,18 @@ export function SettingsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
+      {profile ? (
+        <Card style={styles.card}>
+          <Text variant="title">{t('account.settings.profile')}</Text>
+          <Field label={t('account.settings.name')} value={nameDraft} onChangeText={setNameDraft} autoComplete="name" maxLength={80} />
+          {nameDraft.trim() && nameDraft.trim() !== profile.displayName ? (
+            <Button variant="secondary" label={t('account.settings.saveName')} loading={busy} onPress={() => void run(async () => { await auth.updateMe({ displayName: nameDraft.trim() }); setProfile({ ...profile, displayName: nameDraft.trim() }); }, t('account.settings.saved'))} />
+          ) : null}
+          {profile.phone ? <Text tone="secondary">{t('account.settings.phone', { phone: profile.phone })}</Text> : null}
+          {profile.email ? <Text tone="secondary">{t('account.settings.email', { email: profile.email })}</Text> : null}
+        </Card>
+      ) : null}
+
       <Card style={styles.card}>
         <Text variant="title">{t('account.settings.language')}</Text>
         <View style={styles.row}>
@@ -91,6 +109,18 @@ export function SettingsScreen() {
           ))}
         </View>
       </Card>
+
+      {sections}
+
+      {profile ? (
+        <Card style={styles.card}>
+          <Text variant="title">{t('account.settings.notifications')}</Text>
+          <Text tone="secondary">{t('account.settings.notificationsEssential')}</Text>
+          <View style={styles.row}>
+            <Button variant={profile.marketingConsent ? 'secondary' : 'text'} label={profile.marketingConsent ? t('account.settings.marketingOn') : t('account.settings.marketingOff')} accessibilityState={{ checked: profile.marketingConsent }} accessibilityRole="switch" onPress={() => void run(async () => { await auth.updateMe({ marketingConsent: !profile.marketingConsent }); setProfile({ ...profile, marketingConsent: !profile.marketingConsent }); })} />
+          </View>
+        </Card>
+      ) : null}
 
       <Card style={styles.card}>
         <Text variant="title">{t('account.settings.security')}</Text>
@@ -141,6 +171,14 @@ export function SettingsScreen() {
           </Text>
         ))}
       </Card>
+
+      {about ? (
+        <Card style={styles.card}>
+          <Text variant="title">{t('account.settings.about')}</Text>
+          <Text variant="bodySmall">{t('account.settings.version', { version: about.version })}</Text>
+          {about.place ? <Text variant="bodySmall">{t('account.settings.place', { place: about.place })}</Text> : null}
+        </Card>
+      ) : null}
 
       {done ? <Text tone="success" accessibilityRole="alert">{done}</Text> : null}
       {error ? <Text tone="error" accessibilityRole="alert">{error}</Text> : null}

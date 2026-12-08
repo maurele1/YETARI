@@ -17,7 +17,21 @@
       "expo-router",
       "expo-font",
       "expo-localization",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "YETARI Rider utilise votre position pendant que vous êtes en ligne, pour vous proposer des livraisons proches et informer le client."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "YETARI Rider utilise l’appareil photo pour la photo de livraison.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

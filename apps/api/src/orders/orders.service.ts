@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { can, canActOnStore, hasMembership, type Principal } from '../auth/principal';
-import { badRequest, conflict, forbidden, notFound } from '../common/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { Prisma, type ChangeRequest, type Order, type OrderItem } from '../generated/prisma/client';
 import { presentChangeRequest } from './change-requests.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { IdempotencyService, isUniqueViolation } from './idempotency.service';
 import { presentLines, QuoteService, type ItemSnapshot } from './quote.service';
+import { HandoverService } from './handover.service';
 import { OrderStateService, type Actor } from './state/order-state.service';
 import type { ActorType } from './state/transitions';
 
@@ -63,6 +64,9 @@ export function presentOrder(o: OrderWithItems) {
     amountDue: money(o.totalMinor + o.adjustmentsMinor, o.currency),
     pendingCustomerConfirmation: o.pendingCustomerConfirmation,
     changeRequests: (o.changeRequests ?? []).map((c) => presentChangeRequest(c, o.currency)),
+    estimatedReadyAt: o.estimatedReadyAt?.toISOString() ?? null,
+    handoverVerified: o.handoverVerifiedAt !== null,
+    proofPhoto: o.proofPhotoKey !== null,
     version: o.version,
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),
@@ -80,6 +84,7 @@ export class OrdersService {
     private readonly quotes: QuoteService,
     private readonly idempotency: IdempotencyService,
     private readonly state: OrderStateService,
+    private readonly handover: HandoverService,
   ) {}
 
   async createFromQuote(customerId: string, quoteId: string, key: string) {
@@ -105,8 +110,9 @@ export class OrdersService {
 
     const req = quote.request as unknown as { paymentMethod: string; missingItemDefault?: 'SUBSTITUTE' | 'REMOVE' | 'CANCEL' };
     const items = quote.items as unknown as ItemSnapshot[];
+    let created: Order | null = null;
     try {
-      return await this.idempotency.run(scope, key, payload, async (tx) => {
+      const r = await this.idempotency.run(scope, key, payload, async (tx) => {
         const n = (await tx.$queryRaw<Array<{ n: bigint }>>`SELECT nextval('order_number_seq') AS "n"`)[0]?.n ?? 0n;
         const store = quote.storeId ? await tx.store.findUnique({ where: { id: quote.storeId }, select: { merchantId: true } }) : null;
         const pharmacyRx = items.length > 0 && quote.type === 'PHARMACY' && (await tx.product.count({ where: { id: { in: items.map((i) => i.productId) }, prescriptionRequired: true } })) > 0;
@@ -155,12 +161,17 @@ export class OrdersService {
         });
         const customer: Actor = { type: 'CUSTOMER', id: customerId };
         await this.state.recordCreation(tx, order, customer);
+        await this.handover.create(tx, order);
         // Pay on site (cash at the store) is placed at once; online payments wait for a verified success (§5.2, §7.9).
         let placed = order;
         if (order.paymentMethod === 'CASH') placed = await this.state.transition(order.id, { machine: 'FULFILMENT', to: 'PLACED', actor: { type: 'SYSTEM', id: null }, reason: 'PAY_ON_SITE' }, tx);
         const full = await tx.order.findUniqueOrThrow({ where: { id: placed.id }, include: orderInclude });
+        created = full;
         return { status: CREATED, body: presentOrder(full) };
       });
+      const o = created as Order | null;
+      if (o) this.state.announce(o, `FULFILMENT:${o.fulfilmentStatus}`);
+      return r;
     } catch (e) {
       if (isUniqueViolation(e)) throw conflict('QUOTE_ALREADY_USED');
       throw e;
@@ -232,6 +243,33 @@ export class OrdersService {
     })();
     if (!ok) throw forbidden('ACTOR_NOT_ALLOWED');
     return { type: as, id: p.userId };
+  }
+
+  revealHandoverCode(orderId: string) {
+    return this.handover.reveal(orderId);
+  }
+
+  /**
+   * Handover with the customer's code (§10.3), at the door (rider) or the
+   * counter (merchant). A right code is recorded first; the order then
+   * finishes if every other prerequisite holds, else `pending` names the guard
+   * still missing (payment, ID check) and the actor completes it afterwards.
+   */
+  async completeHandover(o: OrderWithItems, code: string, actor: Actor) {
+    const r = await this.handover.verify(o, code, { type: actor.type, id: actor.id as string });
+    if (!r.ok) throw conflict(r.code, r.attemptsLeft !== undefined ? { attemptsLeft: r.attemptsLeft } : undefined);
+    const to = o.fulfilmentMethod === 'DELIVERY' ? 'DELIVERED' : 'COLLECTED';
+    let pending: string | null = null;
+    try {
+      await this.state.transition(o.id, { machine: 'FULFILMENT', to, actor, reason: null });
+    } catch (e) {
+      const body = e instanceof AppError ? (e.getResponse() as { code?: string; guard?: string }) : null;
+      if (body?.code !== 'TRANSITION_PREREQUISITE') throw e;
+      pending = body.guard ?? null;
+      const now = await this.get(o.id);
+      this.state.announce(now, 'HANDOVER_VERIFIED');
+    }
+    return { verified: true as const, pending, order: presentOrder(await this.get(o.id)) };
   }
 
   transitionAs(orderId: string, req: Parameters<OrderStateService['transition']>[1]) {

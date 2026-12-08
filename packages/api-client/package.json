@@ -2,7 +2,7 @@
   "name": "@yetari/api-client",
   "version": "0.0.0",
   "private": true,
-  "description": "Typed API client for the apps and admin. Generated from the OpenAPI contract from step 1.4 (§16.51).",
+  "description": "Typed API client for the apps and admin. Generated from the OpenAPI contract from step 1.4 (\u00a716.51).",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@yetari/shared-types": "workspace:*",
-    "openapi-fetch": "0.17.0"
+    "openapi-fetch": "0.17.0",
+    "socket.io-client": "4.8.4"
   },
   "devDependencies": {
     "vitest": "4.1.12",

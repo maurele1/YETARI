@@ -1194,7 +1194,7 @@ model Order {
   pendingCustomerConfirmation Boolean            @default(false)
   /// What happens to a missing item if the customer does not answer in time (chosen at checkout).
   missingItemDefault          MissingItemAction  @default(REMOVE)
-  /// Sum of accepted item changes (substitutions, removals); totalMinor already includes it.
+  /// Sum of accepted item changes (substitutions, removals); totals stay as quoted, amount due = total + adjustments.
   adjustmentsMinor            BigInt             @default(0)
   paymentMethod               String
   assignedRiderId             String?            @db.Uuid
@@ -1213,8 +1213,14 @@ model Order {
   ageCheckRequired            Boolean            @default(false)
   ageCheckedAt                DateTime?          @db.Timestamptz(3)
   ageCheckedBy                String?            @db.Uuid
-  /// Handover proof (delivery/pickup code or support override) recorded by step 1.7.
+  /// Handover proof: delivery/pickup code checked (§10.3) or support override.
   handoverVerifiedAt          DateTime?          @db.Timestamptz(3)
+  /// Optional proof-of-delivery photo (§16.9), private storage key.
+  proofPhotoKey               String?
+  /// Set by the merchant with the preparation time (§5.2).
+  estimatedReadyAt            DateTime?          @db.Timestamptz(3)
+  /// Bumped by every assignment change; an offer is valid only for the version it was made for (§9).
+  assignmentVersion           Int                @default(0)
   /// Entity version for resync after reconnect (§12.4); bumped on every change.
   version                     Int                @default(1)
   createdAt                   DateTime           @default(now()) @db.Timestamptz(3)
@@ -1223,6 +1229,8 @@ model Order {
   items                       OrderItem[]
   events                      OrderEvent[]
   changeRequests              ChangeRequest[]
+  offers                      DispatchOffer[]
+  handoverCode                HandoverCode?
 
   @@index([customerId, createdAt])
   @@index([storeId, fulfilmentStatus])
@@ -1289,4 +1297,94 @@ model IdempotencyRecord {
 
   @@unique([scope, key])
   @@index([expiresAt])
+}
+
+// ───────────────────────── Riders, offers and handover (§9, §10.3) ─────────────────────────
+
+enum RiderAvailability {
+  OFFLINE
+  ONLINE
+}
+
+/// A delivery rider's availability and last known position. Approval and documents come with step 1.9.
+model RiderPresence {
+  userId         String                                 @id @db.Uuid
+  cityId         String?                                @db.Uuid
+  availability   RiderAvailability                      @default(OFFLINE)
+  /// geography(Point, 4326), written by GeoRepository.
+  location       Unsupported("geography(Point, 4326)")?
+  accuracyMeters Int?
+  /// When the phone took the last fix (batched points keep their own time, §12.3).
+  locationAt     DateTime?                              @db.Timestamptz(3)
+  availabilityAt DateTime                               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                               @updatedAt @db.Timestamptz(3)
+
+  @@index([cityId, availability])
+  @@index([location], type: Gist)
+}
+
+enum OfferOutcome {
+  PENDING
+  ACCEPTED
+  REJECTED
+  TIMEOUT
+  INVALIDATED
+}
+
+/// One job offered to one rider (§9). Only a PENDING, unexpired offer for the current assignmentVersion can be accepted.
+model DispatchOffer {
+  id                String       @id @default(uuid()) @db.Uuid
+  orderId           String       @db.Uuid
+  riderId           String       @db.Uuid
+  assignmentVersion Int
+  outcome           OfferOutcome @default(PENDING)
+  /// Staff member who offered it by hand (manual dispatch), with the reason; null when the system offered it.
+  offeredBy         String?      @db.Uuid
+  reason            String?
+  expiresAt         DateTime     @db.Timestamptz(3)
+  respondedAt       DateTime?    @db.Timestamptz(3)
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  order             Order        @relation(fields: [orderId], references: [id])
+
+  @@index([riderId, outcome])
+  @@index([orderId, outcome])
+}
+
+enum HandoverKind {
+  DELIVERY
+  PICKUP
+}
+
+/// The code the customer (or parcel recipient) gives at handover (§10.3): CSPRNG, stored as an HMAC for
+/// checking and encrypted for showing to the customer only; limited attempts, expiry, single use.
+model HandoverCode {
+  orderId   String       @id @db.Uuid
+  kind      HandoverKind
+  codeHmac  String
+  codeEnc   String
+  attempts  Int          @default(0)
+  expiresAt DateTime     @db.Timestamptz(3)
+  usedAt    DateTime?    @db.Timestamptz(3)
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  order     Order        @relation(fields: [orderId], references: [id])
+}
+
+/// Favourite stores (§16.9).
+model FavouriteStore {
+  userId    String   @db.Uuid
+  storeId   String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([userId, storeId])
+}
+
+/// A phone that receives push notifications for one signed-in user and app (§12.5: texts in the user's language).
+model PushDevice {
+  token     String   @id
+  userId    String   @db.Uuid
+  app       String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([userId])
 }

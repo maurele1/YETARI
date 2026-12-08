@@ -3,7 +3,11 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { AccountGate, AccountProvider, MaintenanceScreen, colors, interFonts, useAccount } from '@yetari/ui/native';
+import { AccountGate, AccountProvider, LiveProvider, MaintenanceScreen, colors, interFonts, useAccount } from '@yetari/ui/native';
+import { live } from '../src/api';
+import { CartProvider } from '../src/cart';
+import { DataSaverProvider } from '../src/dataSaver';
+import { PlaceProvider } from '../src/place';
 import { auth, country, store } from '../src/account';
 import { deviceLocales } from '../src/i18n';
 import { useAppGate } from '../src/useAppGate';
@@ -50,12 +54,20 @@ function Gated() {
   }
   return (
     <AccountGate title={t('customer.greeting')} subtitle={t('customer.tagline')}>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.surface.background },
-        }}
-      />
+      <LiveProvider client={live}>
+        <DataSaverProvider>
+        <PlaceProvider>
+          <CartProvider>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.surface.background },
+              }}
+            />
+          </CartProvider>
+        </PlaceProvider>
+        </DataSaverProvider>
+      </LiveProvider>
     </AccountGate>
   );
 }

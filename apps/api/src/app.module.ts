@@ -7,6 +7,7 @@ import { LiveModule } from './live/live.module';
 import { MapsModule } from './maps/maps.module';
 import { MediaModule } from './media/media.module';
 import { OrdersModule } from './orders/orders.module';
+import { DeliveryModule } from './delivery/delivery.module';
 import { OpenApiModule } from './contracts/openapi.controller';
 import { PricingModule } from './pricing/pricing.module';
 import { MessagingModule } from './messaging/messaging.module';
@@ -15,6 +16,6 @@ import { RulesModule } from './rules/rules.module';
 import { TeamModule } from './team/team.module';
 
 @Module({
-  imports: [InfraModule, PrismaModule, AuditModule, MessagingModule, HealthModule, RulesModule, AuthModule, TeamModule, LiveModule, MapsModule, PricingModule, MediaModule, OrdersModule, OpenApiModule],
+  imports: [InfraModule, PrismaModule, AuditModule, MessagingModule, HealthModule, RulesModule, AuthModule, TeamModule, LiveModule, MapsModule, PricingModule, MediaModule, OrdersModule, DeliveryModule, OpenApiModule],
 })
 export class AppModule {}

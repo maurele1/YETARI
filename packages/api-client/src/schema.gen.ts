@@ -1272,6 +1272,449 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/handover-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer: my delivery or pickup code (§10.3) */
+        get: operations["getOrdersByIdHandoverCode"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the customer's code at the counter or the door, then finish the order (§10.3) */
+        post: operations["postOrdersByIdHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status history and the rider's last position time (§12.1) */
+        get: operations["getOrdersByIdTracking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cart of a past order, to quote again (§16.9) */
+        get: operations["getOrdersByIdReorder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/proof-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Proof-of-delivery photo (private, §16.9) */
+        get: operations["getOrdersByIdProofPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogue/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search stores and items, accent-insensitive (§16.9) */
+        get: operations["getCatalogueSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/parcels/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parcel contents a sender may declare, and what is prohibited (§16.44) */
+        get: operations["getParcelsOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/favourites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My favourite stores that are open now */
+        get: operations["getMeFavourites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/favourites/{storeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add a favourite store */
+        put: operations["putMeFavouritesByStoreId"];
+        post?: never;
+        /** Remove a favourite store */
+        delete: operations["deleteMeFavouritesByStoreId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/push-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Register this phone for push notifications */
+        put: operations["putMePushDevices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/push-devices/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Stop push notifications on this phone */
+        delete: operations["deleteMePushDevicesByToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rider: availability, position time, active job and offers */
+        get: operations["getRiderStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rider: go online or offline */
+        put: operations["putRiderAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: positions, batched with their own time (§12.3) */
+        post: operations["postRiderLocations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/offers/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: accept an offer (atomic, §9) */
+        post: operations["postRiderOffersByIdAccept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/offers/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: reject an offer */
+        post: operations["postRiderOffersByIdReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/jobs/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rider: one of my jobs */
+        get: operations["getRiderJobsByOrderId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/jobs/{orderId}/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: picked up at the store */
+        post: operations["postRiderJobsByOrderIdPickup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/jobs/{orderId}/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: the customer's code at the door (§10.3) */
+        post: operations["postRiderJobsByOrderIdDeliver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/jobs/{orderId}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: delivery not possible, with a reason */
+        post: operations["postRiderJobsByOrderIdFail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/jobs/{orderId}/cash-collected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: cash collected (only if cash on delivery is on, §7.9) */
+        post: operations["postRiderJobsByOrderIdCashCollected"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/jobs/{orderId}/proof-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: proof-of-delivery photo (raw image body) */
+        post: operations["postRiderJobsByOrderIdProofPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/live-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live orders of a city with store, rider and pending offer */
+        get: operations["getAdminLiveOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/riders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riders of a city with availability and last position time */
+        get: operations["getAdminRiders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{id}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Offer an order to a rider by hand, with a reason (§9) */
+        post: operations["postAdminOrdersByIdDispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take an order back from a rider before pickup, with a reason */
+        post: operations["postAdminOrdersByIdRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/merchants": {
         parameters: {
             query?: never;
@@ -2462,6 +2905,94 @@ export interface components {
             contactName?: string;
             contactPhone?: string;
         };
+        AdminOrderList: {
+            items: components["schemas"]["AdminOrderRow"][];
+            nextCursor: string | null;
+        };
+        AdminOrderRow: {
+            /** Format: uuid */
+            id: string;
+            number: string;
+            /** Format: uuid */
+            quoteId: string;
+            /** @enum {string} */
+            type: "FOOD" | "GROCERY" | "SHOP" | "PHARMACY" | "PARCEL";
+            /** @enum {string} */
+            fulfilmentMethod: "DELIVERY" | "PICKUP" | "DINE_IN";
+            storeId: string | null;
+            /** @enum {string} */
+            fulfilmentStatus: "CREATED" | "PLACED" | "MERCHANT_ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "PICKED_UP" | "DELIVERED" | "COLLECTED" | "CANCELLED" | "FAILED";
+            /** @enum {string} */
+            paymentStatus: "UNPAID" | "PENDING" | "SUCCEEDED" | "FAILED" | "EXPIRED" | "REFUND_PENDING" | "PARTIALLY_REFUNDED" | "REFUNDED";
+            /** @enum {string} */
+            assignmentStatus: "UNASSIGNED" | "OFFERED" | "ASSIGNED" | "EXPIRED" | "RELEASED";
+            /** @enum {string} */
+            prescriptionStatus: "NOT_REQUIRED" | "PENDING" | "APPROVED" | "REJECTED";
+            paymentMethod: string;
+            items: components["schemas"]["SnapshotItem"][];
+            pickup: components["schemas"]["AddressSnapshot"] | null;
+            dropoff: components["schemas"]["AddressSnapshot"] | null;
+            lines: components["schemas"]["QuoteLine"][];
+            subtotal: components["schemas"]["Money"];
+            tip: components["schemas"]["Money"];
+            total: components["schemas"]["Money"];
+            parcel: {
+                [key: string]: unknown;
+            } | null;
+            ageCheckRequired: boolean;
+            ageChecked: boolean;
+            /** @enum {string} */
+            missingItemDefault: "SUBSTITUTE" | "REMOVE" | "CANCEL";
+            adjustments: components["schemas"]["Money"];
+            amountDue: components["schemas"]["Money"];
+            pendingCustomerConfirmation: boolean;
+            changeRequests: components["schemas"]["ChangeRequest"][];
+            estimatedReadyAt: string | null;
+            handoverVerified: boolean;
+            proofPhoto: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            store: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            rider: {
+                /** Format: uuid */
+                id: string;
+                name: string | null;
+                locationAt: string | null;
+                stale: boolean;
+            } | null;
+            pendingOffer: {
+                /** Format: uuid */
+                riderId: string;
+                riderName: string | null;
+                /** Format: date-time */
+                expiresAt: string;
+            } | null;
+        };
+        AdminRider: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
+            phone: string | null;
+            /** @enum {string} */
+            availability: "ONLINE" | "OFFLINE";
+            location: components["schemas"]["LatLng"] | null;
+            locationAt: string | null;
+            stale: boolean;
+            activeOrder: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                /** @enum {string} */
+                fulfilmentStatus: "CREATED" | "PLACED" | "MERCHANT_ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "PICKED_UP" | "DELIVERED" | "COLLECTED" | "CANCELLED" | "FAILED";
+            } | null;
+        };
         AgeCheckInput: {
             /** @enum {string} */
             result: "PASSED" | "REFUSED";
@@ -2541,6 +3072,11 @@ export interface components {
             /** Format: uuid */
             quoteId: string;
         };
+        DispatchInput: {
+            /** Format: uuid */
+            riderId: string;
+            reason: string;
+        };
         /** @description Stable `code`; apps translate errors.<code> (§12.5). */
         Error: {
             statusCode: number;
@@ -2548,6 +3084,28 @@ export interface components {
             message: string;
         } & {
             [key: string]: unknown;
+        };
+        FailInput: {
+            reason: string;
+        };
+        HandoverCode: {
+            code: string;
+            /** @enum {string} */
+            kind: "DELIVERY" | "PICKUP";
+            /** Format: date-time */
+            expiresAt: string;
+            used: boolean;
+        };
+        HandoverInput: {
+            code: string;
+            /** @enum {string} */
+            as: "MERCHANT" | "RIDER";
+        };
+        HandoverResult: {
+            /** @constant */
+            verified: true;
+            pending: string | null;
+            order: components["schemas"]["Order"];
         };
         I18nName: {
             fr: string;
@@ -2685,6 +3243,9 @@ export interface components {
             amountDue: components["schemas"]["Money"];
             pendingCustomerConfirmation: boolean;
             changeRequests: components["schemas"]["ChangeRequest"][];
+            estimatedReadyAt: string | null;
+            handoverVerified: boolean;
+            proofPhoto: boolean;
             version: number;
             /** Format: date-time */
             createdAt: string;
@@ -2721,6 +3282,10 @@ export interface components {
             compliesWithRules: true;
             /** @constant */
             payer: "SENDER";
+        };
+        ParcelOptions: {
+            contentCategories: string[];
+            prohibitedContents: string[];
         };
         PartnerProductList: {
             items: components["schemas"]["Product"][];
@@ -2913,6 +3478,11 @@ export interface components {
             published: boolean;
             reason: string;
         };
+        PushDeviceInput: {
+            token: string;
+            /** @enum {string} */
+            app: "customer" | "rider" | "partner" | "driver";
+        };
         Quote: {
             /** Format: uuid */
             id: string;
@@ -3010,10 +3580,97 @@ export interface components {
         ReasonBody: {
             reason: string;
         };
+        ReleaseInput: {
+            reason: string;
+        };
+        Reorder: {
+            /** Format: uuid */
+            storeId: string;
+            items: {
+                /** Format: uuid */
+                productId: string;
+                variantId: string | null;
+                quantity: number;
+                modifierIds: string[];
+                name: components["schemas"]["I18nName"];
+            }[];
+            unavailable: {
+                name: components["schemas"]["I18nName"];
+            }[];
+        };
         ReportDecisionInput: {
             /** @enum {string} */
             action: "DISMISS" | "UNPUBLISH";
             reason: string;
+        };
+        RiderAvailabilityInput: {
+            /** @enum {string} */
+            availability: "ONLINE" | "OFFLINE";
+        };
+        RiderJob: {
+            /** Format: uuid */
+            orderId: string;
+            number: string;
+            /** @enum {string} */
+            type: "FOOD" | "GROCERY" | "SHOP" | "PHARMACY" | "PARCEL";
+            /** @enum {string} */
+            fulfilmentStatus: "CREATED" | "PLACED" | "MERCHANT_ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "PICKED_UP" | "DELIVERED" | "COLLECTED" | "CANCELLED" | "FAILED";
+            assignmentStatus: string;
+            version: number;
+            pickup: components["schemas"]["AddressSnapshot"] | null;
+            dropoff: components["schemas"]["AddressSnapshot"] | null;
+            items: {
+                name: components["schemas"]["I18nName"];
+                quantity: number;
+                options: string;
+            }[];
+            amountToCollect: components["schemas"]["Money"] | null;
+            estimatedReadyAt: string | null;
+            ageCheckRequired: boolean;
+            ageChecked: boolean;
+            proofPhotoRequired: boolean;
+            proofPhoto: boolean;
+            handoverVerified: boolean;
+        };
+        RiderLocationsInput: {
+            points: {
+                lat: number;
+                lng: number;
+                accuracyMeters?: number | null;
+                /** Format: date-time */
+                at: string;
+            }[];
+        };
+        RiderOffer: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: date-time */
+            expiresAt: string;
+            job: components["schemas"]["RiderJob"];
+        };
+        RiderStatus: {
+            /** @enum {string} */
+            availability: "ONLINE" | "OFFLINE";
+            cityId: string | null;
+            locationAt: string | null;
+            stale: boolean;
+            activeJob: components["schemas"]["RiderJob"] | null;
+            offers: components["schemas"]["RiderOffer"][];
+        };
+        SearchResult: {
+            stores: components["schemas"]["StoreSummary"][];
+            products: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                storeId: string;
+                storeName: string;
+                name: components["schemas"]["I18nName"];
+                price: components["schemas"]["Money"] | null;
+                photo: string | null;
+            }[];
         };
         SimulateBody: {
             priceType: string;
@@ -3292,6 +3949,21 @@ export interface components {
             hideOutOfStock?: boolean;
             reason: string;
         };
+        Tracking: {
+            /** Format: uuid */
+            orderId: string;
+            version: number;
+            /** @enum {string} */
+            fulfilmentStatus: "CREATED" | "PLACED" | "MERCHANT_ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "PICKED_UP" | "DELIVERED" | "COLLECTED" | "CANCELLED" | "FAILED";
+            assignmentStatus: string;
+            estimatedReadyAt: string | null;
+            rider: {
+                firstName: string | null;
+                locationAt: string | null;
+                stale: boolean;
+            } | null;
+            events: components["schemas"]["OrderEvent"][];
+        };
         TransitionInput: {
             /** @enum {string} */
             machine: "FULFILMENT" | "PAYMENT" | "ASSIGNMENT" | "PRESCRIPTION";
@@ -3300,6 +3972,7 @@ export interface components {
             as: "CUSTOMER" | "MERCHANT" | "PHARMACIST" | "RIDER" | "SUPPORT";
             reason?: string | null;
             version?: number;
+            prepMinutes?: number;
         };
         Variant: {
             /** Format: uuid */
@@ -4365,6 +5038,7 @@ export interface operations {
                 city: string;
                 category?: string;
                 type?: "RESTAURANT" | "GROCERY" | "SHOP" | "PHARMACY";
+                fulfilment?: "DELIVERY" | "PICKUP";
                 cursor?: string;
                 limit?: number;
             };
@@ -6288,6 +6962,884 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChangeAnswerInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrdersByIdHandoverCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverCode"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postOrdersByIdHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrdersByIdTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrdersByIdReorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reorder"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrdersByIdProofPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCatalogueSearch: {
+        parameters: {
+            query: {
+                city: string;
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getParcelsOptions: {
+        parameters: {
+            query: {
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelOptions"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMeFavourites: {
+        parameters: {
+            query?: {
+                city?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSummary"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putMeFavouritesByStoreId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteMeFavouritesByStoreId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putMePushDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteMePushDevicesByToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRiderStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderStatus"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putRiderAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderAvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderStatus"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderLocationsInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderOffersByIdAccept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderJob"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderOffersByIdReject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getRiderJobsByOrderId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderJob"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderJobsByOrderIdPickup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderJob"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderJobsByOrderIdDeliver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverResult"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderJobsByOrderIdFail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FailInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderJob"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderJobsByOrderIdCashCollected: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderJob"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderJobsByOrderIdProofPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderJob"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminLiveOrders: {
+        parameters: {
+            query: {
+                city: string;
+                view?: "active" | "all" | "needsRider";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrderList"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminRiders: {
+        parameters: {
+            query?: {
+                city?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRider"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminOrdersByIdDispatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DispatchInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrderRow"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminOrdersByIdRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseInput"];
             };
         };
         responses: {

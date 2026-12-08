@@ -96,8 +96,8 @@ stateDiagram-v2
 | From | To | Who | Prerequisites | Notes |
 | --- | --- | --- | --- | --- |
 | UNASSIGNED | OFFERED | SYSTEM, SUPPORT | `deliveryOrder`, `dispatchPrerequisites` | Dispatcher/system. PICKUP orders never enter dispatch. |
-| OFFERED | ASSIGNED | RIDER | `dispatchPrerequisites` | Rider accepts; atomic (row lock + version). |
-| OFFERED | EXPIRED | SYSTEM, RIDER | — | Timeout or reject. |
+| OFFERED | ASSIGNED | RIDER | `dispatchPrerequisites`, `pendingOfferForActor`, `riderHasNoActiveJob` | Rider accepts their offer; atomic (row lock + assignment version). |
+| OFFERED | EXPIRED | SYSTEM, RIDER | `pendingOfferForActor` | Timeout or reject. |
 | EXPIRED, RELEASED | OFFERED | SYSTEM, SUPPORT | `dispatchPrerequisites` | Next rider / larger radius. |
 | EXPIRED, RELEASED | UNASSIGNED | SYSTEM, SUPPORT | — | Manual queue. |
 | ASSIGNED | RELEASED | RIDER, SUPPORT, SYSTEM | `assignedToActor`, `notPickedUp`, `reasonRequiredUnlessCustomer` | Rider drops before pickup; admin reassigns with reason. |
@@ -128,7 +128,7 @@ stateDiagram-v2
 | `pickupOrDineIn` | fulfilmentMethod PICKUP or DINE_IN. |
 | `pickupOrder` | fulfilmentMethod PICKUP. |
 | `assignedToActor` | A rider acts only on an order assigned to them (support and system are not limited). |
-| `handoverVerifiedOrSupport` | Delivery/pickup code verified (§10.3, step 1.7), or support override with a reason. |
+| `handoverVerifiedOrSupport` | Delivery/pickup code verified (§10.3), or support override with a reason. |
 | `paymentSucceeded` | Payment SUCCEEDED (prepaid, at the door, or cash collected). |
 | `ageCheckDone` | Age-restricted items: ID checked at handover (§16.48). |
 | `reasonRequired` | A reason is required. |
@@ -136,4 +136,6 @@ stateDiagram-v2
 | `customerOnlyBeforeAcceptance` | The customer may cancel only before MERCHANT_ACCEPTED. |
 | `cashPayment` | Payment method is CASH. |
 | `dispatchPrerequisites` | Fulfilment ≥ PLACED and not finished, payment OK (cash or SUCCEEDED), pharmacy checks passed, no pending customer confirmation (§5.4). |
+| `pendingOfferForActor` | A rider needs their own pending, unexpired offer made for the current assignment version (§9); system is not limited. |
+| `riderHasNoActiveJob` | Pilot rule: one active delivery per rider (§9). |
 | `notPickedUp` | Not yet PICKED_UP. |

@@ -3,7 +3,7 @@ import type { ServerEnv } from '@yetari/config';
 import { Public } from '../auth/decorators';
 import { SERVER_ENV } from '../infra/tokens';
 import { MessagingService } from './messaging.service';
-import { EMAIL_PROVIDER, SMS_PROVIDER, WHATSAPP_PROVIDER } from './messaging.types';
+import { EMAIL_PROVIDER, PUSH_PROVIDER, SMS_PROVIDER, WHATSAPP_PROVIDER } from './messaging.types';
 import { MockOutbox } from './mock-outbox';
 
 /** Development only: read the mock outbox to see codes sent to a test phone or e-mail. */
@@ -31,8 +31,9 @@ export class DevOutboxController {
     { provide: SMS_PROVIDER, useExisting: MockOutbox },
     { provide: WHATSAPP_PROVIDER, useExisting: MockOutbox },
     { provide: EMAIL_PROVIDER, useExisting: MockOutbox },
+    { provide: PUSH_PROVIDER, useExisting: MockOutbox },
     MessagingService,
   ],
-  exports: [MessagingService, MockOutbox],
+  exports: [MessagingService, MockOutbox, PUSH_PROVIDER],
 })
 export class MessagingModule {}

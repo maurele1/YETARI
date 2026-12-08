@@ -800,4 +800,91 @@ const catalogueRules: RuleDefinition[] = [
   },
 ];
 
-export const RULES: readonly RuleDefinition[] = [...moduleRules, ...appNoticeRules, ...flagRules, ...coreRules, ...orderRules, ...catalogueRules];
+
+/** Delivery interfaces (step 1.6): handover codes, manual dispatch, proof of delivery. */
+const deliveryRules: RuleDefinition[] = [
+  {
+    key: 'security.handoverCode.digits',
+    group: 'security',
+    type: 'integer',
+    default: 4,
+    min: 4,
+    max: 8,
+    unit: { fr: 'chiffres', en: 'digits' },
+    label: { fr: 'Longueur du code de remise', en: 'Handover code length' },
+    description: {
+      fr: 'Nombre de chiffres du code de livraison ou de retrait donné par le client (§10.3).',
+      en: 'Digits in the delivery or pickup code the customer gives (§10.3).',
+    },
+    scopes: ['PLATFORM', 'COUNTRY'],
+    permission: 'security.EDIT',
+    requiresSecondApproval: true,
+  },
+  {
+    key: 'security.handoverCode.maxAttempts',
+    group: 'security',
+    type: 'integer',
+    default: 5,
+    min: 3,
+    max: 10,
+    unit: { fr: 'essais', en: 'attempts' },
+    label: { fr: 'Essais du code de remise', en: 'Handover code attempts' },
+    description: {
+      fr: 'Après ce nombre de codes faux, le code est bloqué et seul le support peut valider la remise (§10.3).',
+      en: 'After this many wrong codes the code is locked and only support can confirm the handover (§10.3).',
+    },
+    scopes: ['PLATFORM', 'COUNTRY'],
+    permission: 'security.EDIT',
+    requiresSecondApproval: true,
+  },
+  {
+    key: 'security.handoverCode.validity',
+    group: 'security',
+    type: 'duration',
+    default: 3 * DAY,
+    min: HOUR,
+    max: 14 * DAY,
+    label: { fr: 'Validité du code de remise', en: 'Handover code validity' },
+    description: {
+      fr: 'Durée de validité du code après la création de la commande (§10.3).',
+      en: 'How long the code stays valid after the order is created (§10.3).',
+    },
+    scopes: ['PLATFORM', 'COUNTRY'],
+    permission: 'security.EDIT',
+    requiresSecondApproval: true,
+  },
+  {
+    key: 'dispatch.manualOfferTimeout',
+    group: 'dispatch',
+    type: 'duration',
+    default: 2 * MINUTE,
+    min: 30,
+    max: 10 * MINUTE,
+    label: { fr: 'Délai de réponse : offre manuelle', en: 'Manual offer response time' },
+    description: {
+      fr: 'Temps laissé au livreur pour accepter une course proposée à la main par les opérations (§9).',
+      en: 'Time a rider has to accept a job offered by hand by operations (§9).',
+    },
+    scopes: GEO,
+    permission: 'dispatch.EDIT',
+    requiresSecondApproval: false,
+  },
+  {
+    key: 'orders.proofPhotoRequired',
+    group: 'orders',
+    type: 'list',
+    default: [],
+    options: ['FOOD', 'GROCERY', 'SHOP', 'PHARMACY', 'PARCEL'],
+    maxItems: 5,
+    label: { fr: 'Photo de livraison obligatoire', en: 'Proof photo required' },
+    description: {
+      fr: 'Types de commande pour lesquels le livreur doit prendre une photo à la remise (FOOD, GROCERY, SHOP, PHARMACY, PARCEL). Facultative sinon (§16.9).',
+      en: 'Order types where the rider must take a photo at handover (FOOD, GROCERY, SHOP, PHARMACY, PARCEL). Optional otherwise (§16.9).',
+    },
+    scopes: GEO,
+    permission: 'operations.EDIT',
+    requiresSecondApproval: false,
+  },
+];
+
+export const RULES: readonly RuleDefinition[] = [...moduleRules, ...appNoticeRules, ...flagRules, ...coreRules, ...orderRules, ...catalogueRules, ...deliveryRules];

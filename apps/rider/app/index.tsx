@@ -1,47 +1,128 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, Header, StatusBadge, Text, colors, spacing, useAccount } from '@yetari/ui/native';
-import { useApiHealth } from '../src/useApiHealth';
+import { Button, Card, EmptyNotice, ErrorNotice, Screen, StatusBadge, Text, errorText, formatTime, screenStyles, spacing, useAccount, useLive, useResource, useSecondsLeft } from '@yetari/ui/native';
+import { auth } from '../src/account';
+import { name, rider, type RiderOffer } from '../src/rider';
+import { useLocationSender } from '../src/useLocationSender';
 
-export default function Home() {
-  const { t } = useAccount();
-  const health = useApiHealth();
-  const badge =
-    health === 'checking'
-      ? { kind: 'pending' as const, label: t('health.checking') }
-      : health === 'up'
-        ? { kind: 'success' as const, label: t('health.ok') }
-        : { kind: 'error' as const, label: t('health.down') };
-
+function Offer({ offer, onDone }: { offer: RiderOffer; onDone: (accepted: boolean) => void }) {
+  const { t, locale } = useAccount();
+  const left = useSecondsLeft(offer.expiresAt);
+  const [busy, setBusy] = useState<'accept' | 'reject' | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const j = offer.job;
+  const act = async (kind: 'accept' | 'reject') => {
+    setBusy(kind);
+    try {
+      if (kind === 'accept') await rider.accept(offer.id);
+      else await rider.reject(offer.id);
+      onDone(kind === 'accept');
+    } catch (e) {
+      setError(e);
+      onDone(false);
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <Header title={t('rider.title')} subtitle={t('rider.tagline')}>
-        <Button variant="secondary" label={t('common.settings')} onPress={() => router.push('/settings')} style={styles.settings} />
-      </Header>
-      <ScrollView contentContainerStyle={styles.content}>
+    <Card style={styles.card} accessibilityLiveRegion="polite">
+      <View style={screenStyles.row}>
+        <Text variant="mission">{t('rider.offer.title')}</Text>
+        <StatusBadge kind="pending" label={t('rider.offer.left', { seconds: left })} />
+      </View>
+      <Text variant="title">{t('rider.offer.from', { place: j.pickup?.storeName ?? j.pickup?.landmark ?? '' })}</Text>
+      <Text tone="secondary">
+        {j.pickup?.quartier} → {j.dropoff?.quartier} ({j.dropoff ? name(j.dropoff.zoneName, locale) : ''})
+      </Text>
+      {j.estimatedReadyAt ? <Text tone="secondary">{t('rider.job.readyAt', { time: formatTime(j.estimatedReadyAt, locale) })}</Text> : null}
+      {error ? <Text tone="error">{errorText(t, error)}</Text> : null}
+      <Button size="large" label={t('rider.offer.accept')} loading={busy === 'accept'} disabled={left === 0} onPress={() => void act('accept')} />
+      <Button variant="secondary" label={t('rider.offer.reject')} loading={busy === 'reject'} disabled={left === 0} onPress={() => void act('reject')} />
+    </Card>
+  );
+}
+
+/** Rider home (§9): availability, position freshness, offers with their countdown, the active job. */
+export default function Home() {
+  const { t, locale } = useAccount();
+  const me = useResource(() => auth.me(), []);
+  const status = useResource(() => rider.status(), []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const s = status.data;
+  const sending = useLocationSender(s?.availability === 'ONLINE');
+
+  useLive(me.data ? `user:${me.data.user.id}` : null, ['offer.new', 'job.changed'], () => void status.reload());
+
+  const toggle = async () => {
+    if (!s) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await rider.setAvailability(s.availability === 'ONLINE' ? 'OFFLINE' : 'ONLINE');
+      await status.reload();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const online = s?.availability === 'ONLINE';
+  const job = s?.activeJob;
+  return (
+    <Screen
+      title={t('rider.title')}
+      subtitle={t('rider.tagline')}
+      header={<Button variant="secondary" label={t('common.settings')} onPress={() => router.push('/settings')} style={styles.settings} />}
+      refreshing={status.loading}
+      onRefresh={status.reload}
+      footer={
+        s && !job ? (
+          online ? (
+            <Button variant="secondary" size="large" label={t('rider.goOffline')} loading={busy} onPress={toggle} />
+          ) : (
+            <Button size="large" label={t('rider.goOnline')} loading={busy} onPress={toggle} />
+          )
+        ) : job ? (
+          <Button size="large" label={t('rider.job.open', { number: job.number })} onPress={() => router.push({ pathname: '/job/[id]', params: { id: job.orderId } })} />
+        ) : undefined
+      }
+    >
+      {status.error ? <ErrorNotice message={errorText(t, status.error)} retryLabel={t('common.retry')} onRetry={status.reload} /> : null}
+      {error ? <ErrorNotice message={errorText(t, error)} /> : null}
+      {s ? (
         <Card style={styles.card}>
-          <Text variant="title">{t('health.title')}</Text>
-          <View style={styles.row}>
-            <Text tone="secondary">{t('health.api')}</Text>
-            <StatusBadge kind={badge.kind} label={badge.label} />
-          </View>
+          <StatusBadge kind={online ? 'success' : 'pending'} label={online ? t('rider.online') : t('rider.offline')} />
+          {online ? (
+            <Text tone={s.stale || sending === 'denied' ? 'error' : 'secondary'}>
+              {sending === 'denied'
+                ? t('rider.location.denied')
+                : s.locationAt
+                  ? t(s.stale ? 'rider.location.stale' : 'rider.location.sent', { time: formatTime(s.locationAt, locale) })
+                  : t('rider.location.none')}
+            </Text>
+          ) : (
+            <Text tone="secondary">{t('rider.offlineHelp')}</Text>
+          )}
         </Card>
-        <Button label={t('rider.goOnline')} size="large" onPress={() => undefined} />
-      </ScrollView>
-    </SafeAreaView>
+      ) : null}
+      {job ? (
+        <Card style={styles.card}>
+          <Text variant="title">{t('rider.job.current', { number: job.number })}</Text>
+          <Text tone="secondary">{t(`rider.job.status.${job.fulfilmentStatus}` as Parameters<typeof t>[0])}</Text>
+        </Card>
+      ) : null}
+      {(s?.offers ?? []).map((o) => (
+        <Offer key={o.id} offer={o} onDone={(accepted) => (accepted ? router.push({ pathname: '/job/[id]', params: { id: o.orderId } }) : void status.reload())} />
+      ))}
+      {online && !job && (s?.offers ?? []).length === 0 ? <EmptyNotice message={t('rider.offer.none')} /> : null}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.brand.navy },
-  content: {
-    flexGrow: 1,
-    padding: spacing[4],
-    gap: spacing[4],
-    backgroundColor: colors.surface.background,
-  },
   card: { gap: spacing[3] },
-  settings: { alignSelf: 'flex-start', backgroundColor: colors.surface.card, marginTop: spacing[2] },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  settings: { alignSelf: 'flex-start', marginTop: spacing[2] },
 });

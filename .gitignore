@@ -20,3 +20,4 @@ ios/
 
 # Local photo storage (development)
 .media/
+.private-files/
