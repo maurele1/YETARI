@@ -59,8 +59,10 @@ describe('Delivery interfaces', () => {
   const codeOf = async (orderId: string, who: TestPerson = customer) => (await http().get(`/v1/orders/${orderId}/handover-code`).set(who.auth).expect(200)).body.code as string;
   const wrong = (code: string) => code.replace(/\d$/, (d) => String((Number(d) + 1) % 10));
 
+  const approve = (riderId: string) => http().put(`/v1/admin/riders/${riderId}/approval`).set(admin.auth).send({ status: 'APPROVED', reason: 'Dossier complet (test)' }).expect(200);
   async function onlineRider(at: Date = new Date()) {
     const r = await memberSession(app, [{ role: 'RIDER', scopeType: 'CITY', scopeId: t.cityId }], 'rider');
+    await approve(r.userId);
     await http().put('/v1/rider/availability').set(r.auth).send({ availability: 'ONLINE' }).expect(200);
     await http().post('/v1/rider/locations').set(r.auth).send({ points: [{ lat: 4.051, lng: 9.701, accuracyMeters: 12, at: at.toISOString() }] }).expect(200);
     return r;
@@ -138,6 +140,11 @@ describe('Delivery interfaces', () => {
     it('manual dispatch respects availability, the offer is atomic, and the rider delivers with the code', async () => {
       const o = await placeOrder();
       const offline = await memberSession(app, [{ role: 'RIDER', scopeType: 'CITY', scopeId: t.cityId }], 'rider');
+      // Only APPROVED riders work (§16.5): not approved yet, they can neither be offered a job nor go online.
+      expect((await dispatch(o.id, offline.userId).expect(409)).body.code).toBe('RIDER_NOT_APPROVED');
+      expect((await http().put('/v1/rider/availability').set(offline.auth).send({ availability: 'ONLINE' }).expect(403)).body.code).toBe('RIDER_NOT_APPROVED');
+      expect((await http().get('/v1/rider/status').set(offline.auth).expect(200)).body).toMatchObject({ approval: 'APPLIED', blockedBy: 'RIDER_NOT_APPROVED' });
+      await approve(offline.userId);
       expect((await dispatch(o.id, offline.userId).expect(409)).body.code).toBe('RIDER_OFFLINE');
       const stale = await onlineRider(new Date(Date.now() - 60 * 60_000));
       expect((await dispatch(o.id, stale.userId).expect(409)).body.code).toBe('RIDER_LOCATION_STALE');

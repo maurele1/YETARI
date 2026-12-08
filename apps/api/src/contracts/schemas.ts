@@ -519,7 +519,8 @@ export const AddressSnapshot = z
     quartier: z.string(),
     details: z.string().nullable(),
     contactName: z.string(),
-    contactPhone: z.string(),
+    /** Only for the customer who placed the order; others call through the call endpoint (§16.6). */
+    contactPhone: z.string().nullable(),
     zoneId: Id,
     zoneName: I18nName,
     neighbourhoodId: Id.nullable(),

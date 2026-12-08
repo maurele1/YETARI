@@ -148,7 +148,10 @@ export const ROUTES: Record<string, Operation> = {
   // ───────────── Delivery interfaces (step 1.6) ─────────────
   'GET /v1/orders/:id/handover-code': { summary: 'Customer: my delivery or pickup code (§10.3)', tag: 'orders', response: D.HandoverCodeDto },
   'POST /v1/orders/:id/handover': { summary: 'Check the customer\'s code at the counter or the door, then finish the order (§10.3)', tag: 'orders', body: D.HandoverInput, response: D.HandoverResultDto, status: 200 },
-  'GET /v1/orders/:id/tracking': { summary: 'Status history and the rider\'s last position time (§12.1)', tag: 'orders', response: D.Tracking },
+  'GET /v1/orders/:id/tracking': { summary: 'Status history, the rider\'s position with its time, arrival and location sharing (§12.1, §16.23)', tag: 'orders', response: D.Tracking },
+  'POST /v1/orders/:id/call': { summary: 'A number to call about this order: active orders only (plus grace), logged (§16.6)', tag: 'orders', body: D.CallInput, response: D.CallResult, status: 200 },
+  'PUT /v1/orders/:id/live-location': { summary: 'Customer: share my live position with the rider for this delivery (§16.23)', tag: 'orders', body: D.LiveLocationInput, response: object },
+  'DELETE /v1/orders/:id/live-location': { summary: 'Customer: stop sharing my position', tag: 'orders', response: object },
   'GET /v1/orders/:id/reorder': { summary: 'The cart of a past order, to quote again (§16.9)', tag: 'orders', response: D.Reorder },
   'GET /v1/orders/:id/proof-photo': { summary: 'Proof-of-delivery photo (private, §16.9)', tag: 'orders', response: 'file' },
   'GET /v1/catalogue/search': { summary: 'Search stores and items, accent-insensitive (§16.9)', tag: 'catalogue', public: true, query: D.SearchQuery, response: D.SearchResult },
@@ -173,6 +176,8 @@ export const ROUTES: Record<string, Operation> = {
   'GET /v1/admin/riders': { summary: 'Riders of a city with availability and last position time', tag: 'admin', queryNames: ['city'], response: { arrayOf: D.AdminRider } },
   'POST /v1/admin/orders/:id/dispatch': { summary: 'Offer an order to a rider by hand, with a reason (§9)', tag: 'admin', body: D.DispatchInput, response: D.AdminOrderRow },
   'POST /v1/admin/orders/:id/release': { summary: 'Take an order back from a rider before pickup, with a reason', tag: 'admin', body: D.ReleaseInput, response: S.Order, status: 200 },
+  'GET /v1/admin/orders/:id/offers': { summary: 'Every offer of an order with the dispatcher\'s reasoning (§16.18)', tag: 'admin', response: { arrayOf: D.AdminOffer } },
+  'PUT /v1/admin/riders/:id/approval': { summary: 'Approve, suspend, deactivate or reject a rider, with a reason (§16.5)', tag: 'admin', body: D.RiderApprovalInput, response: object },
 
   // ───────────── Admin: catalogue ─────────────
   'GET /v1/admin/merchants': { summary: 'Merchants', tag: 'admin-catalogue', queryNames: ['country'], response: object },

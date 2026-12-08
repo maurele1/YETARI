@@ -1313,11 +1313,46 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Status history and the rider's last position time (§12.1) */
+        /** Status history, the rider's position with its time, arrival and location sharing (§12.1, §16.23) */
         get: operations["getOrdersByIdTracking"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A number to call about this order: active orders only (plus grace), logged (§16.6) */
+        post: operations["postOrdersByIdCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/live-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Customer: share my live position with the rider for this delivery (§16.23) */
+        put: operations["putOrdersByIdLiveLocation"];
+        post?: never;
+        /** Customer: stop sharing my position */
+        delete: operations["deleteOrdersByIdLiveLocation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1709,6 +1744,40 @@ export interface paths {
         put?: never;
         /** Take an order back from a rider before pickup, with a reason */
         post: operations["postAdminOrdersByIdRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every offer of an order with the dispatcher's reasoning (§16.18) */
+        get: operations["getAdminOrdersByIdOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/riders/{id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Approve, suspend, deactivate or reject a rider, with a reason (§16.5) */
+        put: operations["putAdminRidersByIdApproval"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2886,7 +2955,7 @@ export interface components {
             quartier: string;
             details: string | null;
             contactName: string;
-            contactPhone: string;
+            contactPhone: string | null;
             /** Format: uuid */
             zoneId: string;
             zoneName: components["schemas"]["I18nName"];
@@ -2904,6 +2973,45 @@ export interface components {
             details?: string | null;
             contactName?: string;
             contactPhone?: string;
+        };
+        AdminOffer: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            riderId: string;
+            riderName: string | null;
+            /** @enum {string} */
+            outcome: "PENDING" | "ACCEPTED" | "REJECTED" | "TIMEOUT" | "INVALIDATED";
+            offeredBy: string | null;
+            reason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            respondedAt: string | null;
+            radiusMeters: number | null;
+            distanceMeters: number | null;
+            etaSeconds: number | null;
+            scoring: {
+                /** @enum {string} */
+                reason: "ONLY_CANDIDATE" | "BEST_QUALITY" | "FAIRNESS";
+                radiusMeters: number;
+                candidates: {
+                    /** Format: uuid */
+                    riderId: string;
+                    distanceMeters: number;
+                    etaSeconds: number;
+                    comparable: boolean;
+                    newPartner: boolean;
+                    score: number;
+                    parts: {
+                        rating: number;
+                        complaints: number;
+                        onTime: number;
+                        acceptance: number;
+                    };
+                }[];
+            } | null;
         };
         AdminOrderList: {
             items: components["schemas"]["AdminOrderRow"][];
@@ -2973,7 +3081,9 @@ export interface components {
                 riderName: string | null;
                 /** Format: date-time */
                 expiresAt: string;
+                automatic: boolean;
             } | null;
+            needsRiderSince: string | null;
         };
         AdminRider: {
             /** Format: uuid */
@@ -2992,6 +3102,9 @@ export interface components {
                 /** @enum {string} */
                 fulfilmentStatus: "CREATED" | "PLACED" | "MERCHANT_ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "PICKED_UP" | "DELIVERED" | "COLLECTED" | "CANCELLED" | "FAILED";
             } | null;
+            /** @enum {string} */
+            approval: "APPLIED" | "DOCUMENTS_SUBMITTED" | "TRAINING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
+            documentsExpired: boolean;
         };
         AgeCheckInput: {
             /** @enum {string} */
@@ -3028,6 +3141,18 @@ export interface components {
                 quantity: number;
             }[];
             reason: string;
+        };
+        CallInput: {
+            /** @enum {string} */
+            to: "PICKUP" | "DROPOFF" | "CUSTOMER" | "RIDER";
+            /** @enum {string} */
+            as: "CUSTOMER" | "MERCHANT" | "RIDER" | "SUPPORT";
+        };
+        CallResult: {
+            /** @enum {string} */
+            method: "DIRECT" | "MASKED";
+            dial: string;
+            expiresAt: string | null;
         };
         ChangeAnswerInput: {
             /** @enum {string} */
@@ -3111,9 +3236,30 @@ export interface components {
             fr: string;
             en: string;
         };
+        JobStop: {
+            location: components["schemas"]["LatLng"];
+            landmark: string;
+            quartier: string;
+            details: string | null;
+            name: string;
+            zoneName: components["schemas"]["I18nName"];
+            approximate: boolean;
+            area: {
+                /** @constant */
+                type: "MultiPolygon";
+                coordinates: number[][][][];
+            } | null;
+        };
         LatLng: {
             lat: number;
             lng: number;
+        };
+        LiveLocationInput: {
+            lat: number;
+            lng: number;
+            accuracyMeters?: number | null;
+            /** Format: date-time */
+            at: string;
         };
         MatrixImportBody: {
             csv: string;
@@ -3195,6 +3341,20 @@ export interface components {
         Money: {
             amountMinor: string;
             currency: string;
+        };
+        OfferPreview: {
+            /** @enum {string} */
+            type: "FOOD" | "GROCERY" | "SHOP" | "PHARMACY" | "PARCEL";
+            storeName: string | null;
+            pickupArea: string | null;
+            dropoffArea: string | null;
+            distanceToPickupMeters: number | null;
+            etaToPickupSeconds: number | null;
+            tripDistanceMeters: number | null;
+            earnings: components["schemas"]["Money"] | null;
+            itemCount: number;
+            ageCheckRequired: boolean;
+            amountToCollect: components["schemas"]["Money"] | null;
         };
         OpeningHours: {
             weekday: number;
@@ -3603,6 +3763,11 @@ export interface components {
             action: "DISMISS" | "UNPUBLISH";
             reason: string;
         };
+        RiderApprovalInput: {
+            /** @enum {string} */
+            status: "APPROVED" | "SUSPENDED" | "DEACTIVATED" | "REJECTED";
+            reason: string;
+        };
         RiderAvailabilityInput: {
             /** @enum {string} */
             availability: "ONLINE" | "OFFLINE";
@@ -3617,8 +3782,22 @@ export interface components {
             fulfilmentStatus: "CREATED" | "PLACED" | "MERCHANT_ACCEPTED" | "PREPARING" | "READY_FOR_PICKUP" | "PICKED_UP" | "DELIVERED" | "COLLECTED" | "CANCELLED" | "FAILED";
             assignmentStatus: string;
             version: number;
-            pickup: components["schemas"]["AddressSnapshot"] | null;
-            dropoff: components["schemas"]["AddressSnapshot"] | null;
+            pickup: components["schemas"]["JobStop"] | null;
+            dropoff: components["schemas"]["JobStop"] | null;
+            customerLive: {
+                location: components["schemas"]["LatLng"];
+                accuracyMeters: number | null;
+                /** Format: date-time */
+                locationAt: string;
+            } | null;
+            route: {
+                distanceMeters: number;
+                durationSeconds: number;
+                fallback: boolean;
+            } | null;
+            arrivedAtPickupAt: string | null;
+            arrivedAtDropoffAt: string | null;
+            canCall: boolean;
             items: {
                 name: components["schemas"]["I18nName"];
                 quantity: number;
@@ -3648,7 +3827,7 @@ export interface components {
             orderId: string;
             /** Format: date-time */
             expiresAt: string;
-            job: components["schemas"]["RiderJob"];
+            preview: components["schemas"]["OfferPreview"];
         };
         RiderStatus: {
             /** @enum {string} */
@@ -3656,6 +3835,9 @@ export interface components {
             cityId: string | null;
             locationAt: string | null;
             stale: boolean;
+            /** @enum {string} */
+            approval: "APPLIED" | "DOCUMENTS_SUBMITTED" | "TRAINING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
+            blockedBy: ("RIDER_NOT_APPROVED" | "RIDER_DOCUMENTS_EXPIRED") | null;
             activeJob: components["schemas"]["RiderJob"] | null;
             offers: components["schemas"]["RiderOffer"][];
         };
@@ -3959,9 +4141,12 @@ export interface components {
             estimatedReadyAt: string | null;
             rider: {
                 firstName: string | null;
+                location: components["schemas"]["LatLng"] | null;
                 locationAt: string | null;
                 stale: boolean;
             } | null;
+            arrivedAt: string | null;
+            sharingLocation: boolean;
             events: components["schemas"]["OrderEvent"][];
         };
         TransitionInput: {
@@ -7082,6 +7267,111 @@ export interface operations {
             };
         };
     };
+    postOrdersByIdCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CallInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CallResult"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putOrdersByIdLiveLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveLocationInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteOrdersByIdLiveLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getOrdersByIdReorder: {
         parameters: {
             query?: never;
@@ -7850,6 +8140,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminOrdersByIdOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOffer"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putAdminRidersByIdApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderApprovalInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Error with a stable code (translated with errors.<code>) */

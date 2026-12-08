@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { FulfilmentMethod, MerchantType, OrderType } from '../generated/prisma/enums';
-import { RedisService } from '../infra/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RulesService } from '../rules/rules.service';
 import { ScopeService } from '../rules/scope.service';
@@ -31,9 +30,6 @@ export interface ServiceAvailability {
   partners: { approved: number; online: number; minApproved: number; minOnline: number } | null;
 }
 
-/** Riders currently online per city. Filled by the rider app from step 1.7; empty until then. */
-export const riderPresenceKey = (cityId: string) => `presence:riders:${cityId}`;
-
 /**
  * Feature switches and readiness (§16.29): a service is offered at a place only
  * when its modules are on there (country → city → zone, kill switch included)
@@ -46,7 +42,6 @@ export class ReadinessService {
     private readonly rules: RulesService,
     private readonly scopes: ScopeService,
     private readonly switches: SwitchesService,
-    private readonly redis: RedisService,
   ) {}
 
   modulesFor(type: OrderType, method: FulfilmentMethod): string[] {
@@ -74,14 +69,14 @@ export class ReadinessService {
       this.rules.get('services.readiness.minApprovedPartners', ctx, at),
       this.rules.get('services.readiness.minOnlinePartners', ctx, at),
       this.approvedRiders(place.countryCode, place.cityId),
-      this.onlineRiders(place.cityId),
+      this.onlineRiders(place.cityId, at),
     ]);
     const partners = { approved, online, minApproved: minApproved.value as number, minOnline: minOnline.value as number };
     const ready = approved >= partners.minApproved && online >= partners.minOnline;
     return { available: ready, reason: ready ? null : 'PARTNERS_NOT_READY', modulesOff: [], partners };
   }
 
-  /** Approved riders for the city (rider approval and documents arrive in step 1.9: active RIDER memberships until then). */
+  /** APPROVED riders of the city (§16.5) with no expired document. */
   private approvedRiders(countryCode: string, cityId: string): Promise<number> {
     return this.prisma.membership.count({
       where: {
@@ -91,16 +86,16 @@ export class ReadinessService {
           { scopeType: 'CITY', scopeId: cityId },
           { scopeType: 'COUNTRY', scopeId: countryCode },
         ],
+        user: { riderProfile: { status: 'APPROVED' }, riderDocuments: { none: { expiresAt: { lte: new Date() } } } },
       },
     });
   }
 
-  private async onlineRiders(cityId: string): Promise<number> {
-    try {
-      if (!(await this.redis.ping())) return 0;
-      return await this.redis.client.scard(riderPresenceKey(cityId));
-    } catch {
-      return 0;
-    }
+  /** Approved riders online in the city with a fresh position (the same freshness dispatch uses, §9). */
+  private async onlineRiders(cityId: string, at: Date): Promise<number> {
+    const freshness = (await this.rules.get('dispatch.locationFreshness', { cityId }, at)).value as number;
+    return this.prisma.riderPresence.count({
+      where: { cityId, availability: 'ONLINE', locationAt: { gt: new Date(at.getTime() - freshness * 1000) }, user: { riderProfile: { status: 'APPROVED' } } }, // not-a-rule: seconds to ms
+    });
   }
 }

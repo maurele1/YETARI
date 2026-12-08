@@ -1195,5 +1195,14 @@
   "rider.settings.locationOn": "Localisation autorisée",
   "rider.settings.locationOff": "Localisation refusée",
   "rider.settings.locationHelp": "La position n’est envoyée que lorsque vous êtes en ligne. Désactivez l’optimisation de batterie pour YETARI Rider afin de ne pas manquer de livraisons.",
-  "rider.settings.openPhoneSettings": "Ouvrir les réglages du téléphone"
+  "rider.settings.openPhoneSettings": "Ouvrir les réglages du téléphone",
+  "errors.RIDER_NOT_APPROVED": "Ce compte livreur n’est pas encore approuvé. Contactez l’équipe Yetari.",
+  "errors.RIDER_DOCUMENTS_EXPIRED": "Un de vos documents a expiré. Mettez-le à jour pour recevoir des courses.",
+  "errors.RIDER_NOT_FOUND": "Livreur introuvable dans cette ville.",
+  "errors.CALL_NOT_ALLOWED": "Vous ne pouvez pas appeler cette personne pour cette commande.",
+  "errors.CONTACT_NO_LONGER_AVAILABLE": "La commande est terminée : ce numéro n’est plus disponible.",
+  "errors.CONTACT_NOT_AVAILABLE": "Aucun numéro n’est disponible pour ce contact.",
+  "errors.LIVE_LOCATION_NOT_AVAILABLE": "Le partage de position n’est possible que pendant une livraison en cours.",
+  "notify.order.riderArrived.title": "Votre livreur est arrivé",
+  "notify.order.riderArrived.body": "Le livreur de la commande {number} est arrivé. Préparez votre code de livraison."
 }

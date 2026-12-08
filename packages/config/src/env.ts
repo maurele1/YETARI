@@ -60,6 +60,17 @@ export const serverEnvSchema = z.object({
   PRIVATE_FILES_LOCAL_DIR: z.string().default('.private-files'),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
+  /**
+   * Calls between customers, riders and stores (§16.6). `direct` = plain dialling, numbers given only during an
+   * active order (no number-masking provider is contracted in Cameroon yet).
+   */
+  CALL_PROVIDER: z.enum(['direct']).default('direct'),
+  /** Background jobs (§11: Redis + BullMQ): offer expiry and dispatch rounds. Key prefix keeps environments apart. */
+  QUEUE_PREFIX: z.string().default('yetari'),
+  /** Whether this API process also runs the job workers. */
+  JOBS_WORKER: z.enum(['on', 'off']).default('on'),
+  /** Safety-net sweep for lost dispatch jobs, in seconds; 0 turns it off (tests). */
+  DISPATCH_SWEEP_SECONDS: z.coerce.number().int().min(0).default(30),
   /** Number of reverse proxies in front of the API, so the client IP used for limits is correct. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });

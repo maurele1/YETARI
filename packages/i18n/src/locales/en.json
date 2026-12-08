@@ -1195,5 +1195,14 @@
   "rider.settings.locationOn": "Location allowed",
   "rider.settings.locationOff": "Location refused",
   "rider.settings.locationHelp": "Your position is sent only while you are online. Turn off battery optimisation for YETARI Rider so you don’t miss deliveries.",
-  "rider.settings.openPhoneSettings": "Open phone settings"
+  "rider.settings.openPhoneSettings": "Open phone settings",
+  "errors.RIDER_NOT_APPROVED": "This rider account is not approved yet. Contact the Yetari team.",
+  "errors.RIDER_DOCUMENTS_EXPIRED": "One of your documents has expired. Update it to receive jobs.",
+  "errors.RIDER_NOT_FOUND": "Rider not found in this city.",
+  "errors.CALL_NOT_ALLOWED": "You cannot call this person for this order.",
+  "errors.CONTACT_NO_LONGER_AVAILABLE": "The order is over: this number is no longer available.",
+  "errors.CONTACT_NOT_AVAILABLE": "No number is available for this contact.",
+  "errors.LIVE_LOCATION_NOT_AVAILABLE": "Location sharing is only possible during a delivery in progress.",
+  "notify.order.riderArrived.title": "Your rider has arrived",
+  "notify.order.riderArrived.body": "The rider for order {number} has arrived. Have your delivery code ready."
 }
