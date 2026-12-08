@@ -122,7 +122,7 @@ describe('Delivery interfaces', () => {
       const code = await codeOf(o.id);
       const handover = app.get(HandoverService);
       const ref = { id: o.id, countryCode: CODE, fulfilmentStatus: 'READY_FOR_PICKUP' as const };
-      for (let i = 1; i < max; i++) expect((await handover.verify(ref, wrong(code), { type: 'MERCHANT', id: owner.userId })).code).toBe('HANDOVER_CODE_WRONG');
+      for (let i = 1; i < max; i++) expect(((await handover.verify(ref, wrong(code), { type: 'MERCHANT', id: owner.userId })) as { code?: string }).code).toBe('HANDOVER_CODE_WRONG');
       expect(await handover.verify(ref, wrong(code), { type: 'MERCHANT', id: owner.userId })).toEqual({ ok: false, code: 'HANDOVER_CODE_LOCKED' });
       // Even the right code is refused once locked: support must confirm the handover.
       expect(await handover.verify(ref, code, { type: 'MERCHANT', id: owner.userId })).toEqual({ ok: false, code: 'HANDOVER_CODE_LOCKED' });
@@ -312,6 +312,22 @@ describe('Delivery interfaces', () => {
       expect(later.unavailable.map((u: { name: { fr: string } }) => u.name.fr)).toEqual(['Jus de bissap']);
       await http().patch(`/v1/admin/products/${seeded.products[1].id}`).set(admin.auth).send({ status: 'ACTIVE' }).expect(200);
       await http().get(`/v1/orders/${o.id}/reorder`).set(customer.auth).expect(403);
+    });
+  });
+
+  describe('development payment simulation', () => {
+    it('marks only the caller\'s own unpaid order as paid, through the payment state machine', async () => {
+      const q = (await http().post('/v1/quotes').set(customer.auth).send({ type: 'FOOD', fulfilmentMethod: 'DELIVERY', storeId: seeded.store.id, items: [{ productId: chicken().id, quantity: 1, modifierIds: [regular()] }], dropoff: dropoff(), paymentMethod: 'MTN_MOMO' }).expect(201)).body;
+      const o = (await http().post('/v1/orders').set(customer.auth).set('Idempotency-Key', key()).send({ quoteId: q.id }).expect(201)).body;
+      expect(o.paymentStatus).toBe('UNPAID');
+      const other = await customerSession(app);
+      await http().post(`/v1/dev/orders/${o.id}/pay`).set(other.auth).expect(403);
+      const paid = (await http().post(`/v1/dev/orders/${o.id}/pay`).set(customer.auth).expect(200)).body;
+      expect(paid.paymentStatus).toBe('SUCCEEDED');
+      const events = await app.get(PrismaService).orderEvent.findMany({ where: { orderId: o.id, machine: 'PAYMENT' }, orderBy: { createdAt: 'asc' } });
+      expect(events.map((e) => e.toState)).toEqual(['PENDING', 'SUCCEEDED']);
+      // Already paid: the state machine refuses a second success.
+      await http().post(`/v1/dev/orders/${o.id}/pay`).set(customer.auth).expect(409);
     });
   });
 

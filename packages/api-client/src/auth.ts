@@ -68,6 +68,12 @@ export class AuthError extends Error {
   }
 }
 
+/** Extra headers (e.g. Idempotency-Key) or a raw body such as a photo (`contentType` set, body sent as is). */
+export interface RequestOptions {
+  headers?: Record<string, string>;
+  contentType?: string;
+}
+
 const KEYS = { access: 'yetari.access', refresh: 'yetari.refresh', device: 'yetari.device', deviceSecret: 'yetari.deviceSecret', identifier: 'yetari.identifier' } as const;
 
 export interface AuthClientOptions {
@@ -91,7 +97,7 @@ export function createAuthClient(o: AuthClientOptions) {
   const fetchImpl = o.fetchImpl ?? fetch;
   let refreshing: Promise<boolean> | null = null;
 
-  async function raw<T>(method: string, path: string, body?: unknown, token?: string | null): Promise<T> {
+  async function raw<T>(method: string, path: string, body?: unknown, token?: string | null, opts: RequestOptions = {}): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), o.timeoutMs ?? 15_000);
     let res: Response;
@@ -99,8 +105,13 @@ export function createAuthClient(o: AuthClientOptions) {
       res = await fetchImpl(`${base}${path}`, {
         method,
         signal: controller.signal,
-        headers: { accept: 'application/json', 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: {
+          accept: 'application/json',
+          'content-type': opts.contentType ?? 'application/json',
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+          ...(opts.headers ?? {}),
+        },
+        body: body === undefined ? undefined : opts.contentType ? (body as BodyInit) : JSON.stringify(body),
       });
     } catch {
       throw new AuthError(0, 'network');
@@ -149,15 +160,15 @@ export function createAuthClient(o: AuthClientOptions) {
   }
 
   /** Authenticated call: one refresh-and-retry on 401, then sign-out. */
-  async function authed<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function authed<T>(method: string, path: string, body?: unknown, opts?: RequestOptions): Promise<T> {
     const token = await o.store.get(KEYS.access);
     try {
-      return await raw<T>(method, path, body, token);
+      return await raw<T>(method, path, body, token, opts);
     } catch (e) {
       if (!(e instanceof AuthError) || e.status !== 401) throw e;
       if (e.code !== 'ACCOUNT_SUSPENDED' && (await refresh())) {
         try {
-          return await raw<T>(method, path, body, await o.store.get(KEYS.access));
+          return await raw<T>(method, path, body, await o.store.get(KEYS.access), opts);
         } catch (e2) {
           if (!(e2 instanceof AuthError) || e2.status !== 401) throw e2;
         }
@@ -212,7 +223,13 @@ export function createAuthClient(o: AuthClientOptions) {
       return finish(r);
     },
     /** Any signed-in JSON call (refreshes once on 401, like the calls above). */
-    request: <T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) => authed<T>(method, path, body),
+    request: <T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, opts?: RequestOptions) => authed<T>(method, path, body, opts),
+    /** Current access token (live updates, authenticated images); refreshed first when asked. */
+    accessToken: async (fresh = false) => {
+      if (fresh) await refresh();
+      return o.store.get(KEYS.access);
+    },
+    baseUrl: base,
     me: () => authed<Me>('GET', '/v1/me'),
     updateMe: (patch: { preferredLanguage?: string; displayName?: string; marketingConsent?: boolean }) => authed<PublicUser>('PATCH', '/v1/me', patch),
     legalStatus: () => authed<{ pending: string[]; current: LegalDoc[]; accepted: (LegalRef & { acceptedAt: string })[] }>('GET', '/v1/me/legal'),
