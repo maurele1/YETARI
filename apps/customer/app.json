@@ -17,7 +17,13 @@
       "expo-router",
       "expo-font",
       "expo-localization",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "YETARI utilise votre position pour placer le point de livraison et vérifier que nous livrons chez vous."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
