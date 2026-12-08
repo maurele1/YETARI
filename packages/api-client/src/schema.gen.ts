@@ -1374,6 +1374,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/parcels/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parcel contents a sender may declare, and what is prohibited (§16.44) */
+        get: operations["getParcelsOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/favourites": {
         parameters: {
             query?: never;
@@ -3265,6 +3282,10 @@ export interface components {
             compliesWithRules: true;
             /** @constant */
             payer: "SENDER";
+        };
+        ParcelOptions: {
+            contentCategories: string[];
+            prohibitedContents: string[];
         };
         PartnerProductList: {
             items: components["schemas"]["Product"][];
@@ -7143,6 +7164,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getParcelsOptions: {
+        parameters: {
+            query: {
+                country: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelOptions"];
                 };
             };
             /** @description Error with a stable code (translated with errors.<code>) */

@@ -42,7 +42,6 @@ export function useResource<T>(load: (() => Promise<T>) | null, deps: unknown[])
     void reload();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && void reload());
     return () => sub.remove();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
   return { data, error, loading, reload };
@@ -97,7 +96,6 @@ export function useSecondsLeft(iso: string | null | undefined): number {
     if (!iso) return;
     const id = setInterval(() => setLeft(calc()), 1000);
     return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [iso]);
   return left;
 }

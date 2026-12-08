@@ -14,6 +14,8 @@ export interface ScreenProps {
   header?: ReactNode;
   /** Pinned under the content (the screen's one gold primary action, §2B.2). */
   footer?: ReactNode;
+  /** Main navigation, under the footer. */
+  nav?: ReactNode;
   /** Pull to refresh. */
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -23,7 +25,7 @@ export interface ScreenProps {
 }
 
 /** Navy header, light content area and an optional pinned action (§2B.3). */
-export function Screen({ title, subtitle, back, header, footer, refreshing, onRefresh, scroll = true, children }: ScreenProps) {
+export function Screen({ title, subtitle, back, header, footer, nav, refreshing, onRefresh, scroll = true, children }: ScreenProps) {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
@@ -58,7 +60,8 @@ export function Screen({ title, subtitle, back, header, footer, refreshing, onRe
           children
         )}
       </View>
-      {footer ? <SafeAreaView edges={['bottom']} style={styles.footer}>{footer}</SafeAreaView> : null}
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {nav ? <SafeAreaView edges={['bottom']} style={styles.nav}>{nav}</SafeAreaView> : footer ? <SafeAreaView edges={['bottom']} style={styles.footerEdge} /> : null}
     </SafeAreaView>
   );
 }
@@ -76,5 +79,7 @@ const styles = StyleSheet.create({
   back: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], minHeight: touchTarget.min, alignSelf: 'flex-start' },
   body: { flex: 1, backgroundColor: colors.surface.background },
   content: screenStyles.content,
+  nav: { backgroundColor: colors.brand.navy },
+  footerEdge: { backgroundColor: colors.surface.card },
   footer: { backgroundColor: colors.surface.card, padding: spacing[4], borderTopWidth: 1, borderTopColor: colors.border.subtle, gap: spacing[2] },
 });

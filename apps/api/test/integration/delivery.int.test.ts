@@ -315,6 +315,16 @@ describe('Delivery interfaces', () => {
     });
   });
 
+  describe('parcel options (§16.44)', () => {
+    it('lists declarable and prohibited contents from the Rules center, without signing in', async () => {
+      const body = (await http().get(`/v1/parcels/options?country=${CODE}`).expect(200)).body;
+      conforms(D.ParcelOptions, body);
+      expect(body.contentCategories).toContain('DOCUMENTS');
+      expect(body.prohibitedContents).toContain('WEAPONS');
+      await http().get('/v1/parcels/options?country=cm').expect(400);
+    });
+  });
+
   describe('development payment simulation', () => {
     it('marks only the caller\'s own unpaid order as paid, through the payment state machine', async () => {
       const q = (await http().post('/v1/quotes').set(customer.auth).send({ type: 'FOOD', fulfilmentMethod: 'DELIVERY', storeId: seeded.store.id, items: [{ productId: chicken().id, quantity: 1, modifierIds: [regular()] }], dropoff: dropoff(), paymentMethod: 'MTN_MOMO' }).expect(201)).body;

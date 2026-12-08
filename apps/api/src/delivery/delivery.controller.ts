@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { CurrentPrincipal, Public, RequirePermission } from '../auth/decorators';
 import { assertCan, can, hasMembership, type Principal } from '../auth/principal';
 import { badRequest, forbidden, parse } from '../common/errors';
-import { AdminOrderQuery, DispatchInput, FailInput, HandoverInput, PushDeviceInput, ReleaseInput, RiderAvailabilityInput, RiderLocationsInput, SearchQuery } from '../contracts/delivery-schemas';
+import { AdminOrderQuery, DispatchInput, ParcelOptionsQuery, FailInput, HandoverInput, PushDeviceInput, ReleaseInput, RiderAvailabilityInput, RiderLocationsInput, SearchQuery } from '../contracts/delivery-schemas';
 import { readRaw } from '../media/media.controller';
 import { OrdersService, presentOrder } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -164,6 +164,12 @@ export class CustomerDeliveryController {
   search(@Query() q: unknown) {
     const input = parse(SearchQuery, q);
     return this.customers.search(input.city, input.q);
+  }
+
+  @Public()
+  @Get('parcels/options')
+  parcelOptions(@Query() q: unknown) {
+    return this.customers.parcelOptions(parse(ParcelOptionsQuery, q).country);
   }
 
   @Get('me/favourites')

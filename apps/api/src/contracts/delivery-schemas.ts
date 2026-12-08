@@ -134,4 +134,8 @@ export const Reorder = z
     unavailable: z.array(z.object({ name: I18nName })),
   })
   .meta({ id: 'Reorder' });
+export const ParcelOptionsQuery = z.object({ country: z.string().regex(/^[A-Z]{2}$/) });
+export const ParcelOptions = z
+  .object({ contentCategories: z.array(z.string()), prohibitedContents: z.array(z.string()) })
+  .meta({ id: 'ParcelOptions' });
 export const PushDeviceInput = z.object({ token: z.string().trim().min(10).max(300), app: z.enum(['customer', 'rider', 'partner', 'driver']) }).meta({ id: 'PushDeviceInput' });

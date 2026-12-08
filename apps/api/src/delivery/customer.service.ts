@@ -5,6 +5,7 @@ import { CatalogueService } from '../catalogue/catalogue.service';
 import { customerProductWhere, orderableVariantWhere, productInclude, ProductsService } from '../catalogue/products.service';
 import { OrdersService } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RulesService } from '../rules/rules.service';
 import { DispatchService } from './dispatch.service';
 
 const SEARCH_LIMIT = 30; // not-a-rule: results per search
@@ -23,7 +24,17 @@ export class CustomerService {
     private readonly products: ProductsService,
     private readonly orders: OrdersService,
     private readonly dispatch: DispatchService,
+    private readonly rules: RulesService,
   ) {}
+
+  /** What a sender may declare and must not send (§16.44), from the Rules center. */
+  async parcelOptions(countryCode: string) {
+    const [allowed, prohibited] = await Promise.all([
+      this.rules.get('orders.parcel.contentCategories', { countryCode }),
+      this.rules.get('orders.parcel.prohibitedContents', { countryCode }),
+    ]);
+    return { contentCategories: allowed.value as string[], prohibitedContents: prohibited.value as string[] };
+  }
 
   async search(cityId: string, q: string) {
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;

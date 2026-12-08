@@ -152,6 +152,7 @@ export const ROUTES: Record<string, Operation> = {
   'GET /v1/orders/:id/reorder': { summary: 'The cart of a past order, to quote again (§16.9)', tag: 'orders', response: D.Reorder },
   'GET /v1/orders/:id/proof-photo': { summary: 'Proof-of-delivery photo (private, §16.9)', tag: 'orders', response: 'file' },
   'GET /v1/catalogue/search': { summary: 'Search stores and items, accent-insensitive (§16.9)', tag: 'catalogue', public: true, query: D.SearchQuery, response: D.SearchResult },
+  'GET /v1/parcels/options': { summary: 'Parcel contents a sender may declare, and what is prohibited (§16.44)', tag: 'orders', public: true, query: D.ParcelOptionsQuery, response: D.ParcelOptions },
   'GET /v1/me/favourites': { summary: 'My favourite stores that are open now', tag: 'account', queryNames: ['city'], response: { arrayOf: S.StoreSummary } },
   'PUT /v1/me/favourites/:storeId': { summary: 'Add a favourite store', tag: 'account', response: object },
   'DELETE /v1/me/favourites/:storeId': { summary: 'Remove a favourite store', tag: 'account', response: object },

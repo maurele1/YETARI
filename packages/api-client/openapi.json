@@ -2234,6 +2234,28 @@
           "payer"
         ]
       },
+      "ParcelOptions": {
+        "type": "object",
+        "properties": {
+          "contentCategories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "prohibitedContents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "contentCategories",
+          "prohibitedContents"
+        ],
+        "additionalProperties": false
+      },
       "PartnerProductList": {
         "type": "object",
         "properties": {
@@ -10822,6 +10844,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error with a stable code (translated with errors.<code>)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/parcels/options": {
+      "get": {
+        "operationId": "getParcelsOptions",
+        "summary": "Parcel contents a sender may declare, and what is prohibited (§16.44)",
+        "tags": [
+          "orders"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelOptions"
                 }
               }
             }
