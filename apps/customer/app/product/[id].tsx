@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, Card, Chip, ErrorNotice, Screen, StatusBadge, Text, colors, errorText, formatMoney, radius, screenStyles, spacing, useAccount, useResource } from '@yetari/ui/native';
 import { api, name, type Product, type Variant } from '../../src/api';
 import { useCart } from '../../src/cart';
+import { useDataSaver } from '../../src/dataSaver';
 
 /** Values of each option type that exist on some variant, in first-seen order. */
 function optionValues(p: Product): Record<string, string[]> {
@@ -25,6 +26,8 @@ export default function ProductScreen() {
   const [qty, setQty] = useState(1);
   const [page, setPage] = useState(0);
   const [conflict, setConflict] = useState(false);
+  const saver = useDataSaver();
+  const [showPhotos, setShowPhotos] = useState(false);
 
   const p = product.data;
   const values = useMemo(() => (p ? optionValues(p) : {}), [p]);
@@ -78,7 +81,8 @@ export default function ProductScreen() {
       }
     >
       {product.error ? <ErrorNotice message={errorText(t, product.error)} retryLabel={t('common.retry')} onRetry={product.reload} /> : null}
-      {photos.length > 0 ? (
+      {photos.length > 0 && saver.on && !showPhotos ? <Button variant="secondary" label={t('customer.product.loadPhotos', { n: photos.length })} onPress={() => setShowPhotos(true)} /> : null}
+      {photos.length > 0 && (!saver.on || showPhotos) ? (
         <View>
           <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / (width - spacing[4] * 2)))}>
             {photos.map((m) => (

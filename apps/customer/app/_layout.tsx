@@ -6,6 +6,7 @@ import { useFonts } from 'expo-font';
 import { AccountGate, AccountProvider, LiveProvider, MaintenanceScreen, colors, interFonts, useAccount } from '@yetari/ui/native';
 import { live } from '../src/api';
 import { CartProvider } from '../src/cart';
+import { DataSaverProvider } from '../src/dataSaver';
 import { PlaceProvider } from '../src/place';
 import { auth, country, store } from '../src/account';
 import { deviceLocales } from '../src/i18n';
@@ -54,6 +55,7 @@ function Gated() {
   return (
     <AccountGate title={t('customer.greeting')} subtitle={t('customer.tagline')}>
       <LiveProvider client={live}>
+        <DataSaverProvider>
         <PlaceProvider>
           <CartProvider>
             <Stack
@@ -64,6 +66,7 @@ function Gated() {
             />
           </CartProvider>
         </PlaceProvider>
+        </DataSaverProvider>
       </LiveProvider>
     </AccountGate>
   );

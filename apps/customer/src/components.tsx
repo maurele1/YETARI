@@ -2,6 +2,7 @@ import { Image, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Heart, Search } from 'lucide-react-native';
 import { Card, StatusBadge, Text, colors, radius, spacing, touchTarget, useAccount } from '@yetari/ui/native';
 import type { StoreSummary } from './api';
+import { useDataSaver } from './dataSaver';
 
 /** Store status always as icon + text (§2B.2). */
 export function StoreStatus({ store }: { store: Pick<StoreSummary, 'openNow' | 'acceptingOrders' | 'status'> }) {
@@ -69,7 +70,8 @@ export function SearchField({ value, onChange, onSubmit, placeholder }: { value:
 
 /** Compressed thumbnails only in lists (§12: small images on weak data). */
 export function Thumb({ uri, size = 64 }: { uri: string | null | undefined; size?: number }) {
-  if (!uri) return <View style={[styles.thumb, { width: size, height: size }]} />;
+  const saver = useDataSaver();
+  if (!uri || saver.on) return <View style={[styles.thumb, { width: size, height: size }]} />;
   return <Image source={{ uri }} style={[styles.thumb, { width: size, height: size }]} accessibilityIgnoresInvertColors />;
 }
 

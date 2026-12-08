@@ -52,7 +52,7 @@ export default function JobScreen() {
   const [reason, setReason] = useState('');
 
   useLive(me.data ? `user:${me.data.user.id}` : null, ['job.changed'], (h) => {
-    if (h.orderId === id) void job.reload();
+    if (h.resync || h.orderId === id) void job.reload();
   });
 
   const run = async (label: string, fn: () => Promise<unknown>) => {

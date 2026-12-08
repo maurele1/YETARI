@@ -2,6 +2,8 @@ import { io, type Socket } from 'socket.io-client';
 
 /** A change hint from the server: the app refetches over REST (messages never carry data, §12.4). */
 export interface LiveHint {
+  /** Sent locally after a reconnect: hints may have been missed, refetch. */
+  resync?: boolean;
   orderId?: string;
   version?: number;
   change?: string;
@@ -34,7 +36,10 @@ export function createLiveClient(o: LiveClientOptions) {
     });
     s.on('ready', () => {
       for (const c of channels.keys()) s.emit('subscribe', { channel: c });
-      if (connectedOnce) o.onReconnect?.();
+      if (connectedOnce) {
+        o.onReconnect?.();
+        for (const set of listeners.values()) for (const l of set) l({ resync: true });
+      }
       connectedOnce = true;
     });
     s.onAny((event: string, payload: LiveHint) => {

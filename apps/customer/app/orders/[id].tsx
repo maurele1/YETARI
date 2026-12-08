@@ -21,9 +21,9 @@ export default function OrderScreen() {
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [token, setToken] = useState<string | null>(null);
 
-  // Hints only: refetch when the order changes (also after a reconnect, §12.4).
+  // Hints only: refetch when the order version moved, and after a reconnect (§12.4).
   useLive(`order:${id}`, ['order.changed'], (h) => {
-    if (!order.data || (h.version ?? 0) > order.data.version) {
+    if (h.resync || !order.data || (h.version ?? 0) > order.data.version) {
       void order.reload();
       void tracking.reload();
     }

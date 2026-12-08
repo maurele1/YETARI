@@ -32,7 +32,7 @@ export default function OrderScreen() {
   const [sub, setSub] = useState<{ variantId: string; label: string } | null>(null);
 
   useLive(`order:${id}`, ['order.changed'], (h) => {
-    if (!order.data || (h.version ?? 0) > order.data.version) void order.reload();
+    if (h.resync || !order.data || (h.version ?? 0) > order.data.version) void order.reload();
   });
 
   const o = order.data;
