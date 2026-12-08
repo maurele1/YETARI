@@ -101,7 +101,7 @@ export default function ParcelScreen() {
           {(saved.data ?? [])
             .filter((a) => a.inZone)
             .map((a) => (
-              <Chip key={a.id} label={a.label || a.quartier} selected={d.fromAddressId === a.id} onPress={() => set({ fromAddressId: a.id })} />
+              <Chip key={a.id} label={a.label ? `${a.label} · ${a.quartier}` : a.quartier} selected={d.fromAddressId === a.id} onPress={() => set({ fromAddressId: a.id })} />
             ))}
         </View>
       )}

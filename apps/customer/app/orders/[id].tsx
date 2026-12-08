@@ -158,6 +158,12 @@ export default function OrderScreen() {
                 <Text style={[styles.flex, i.status === 'REMOVED' ? styles.strike : null]}>
                   {i.quantity} × {name(i.name, locale)}
                   {i.status === 'SUBSTITUTED' ? ` (${t('customer.order.replaced')})` : ''}
+                  {choices(i, locale) ? (
+                    <Text variant="bodySmall" tone="secondary">
+                      {'\n'}
+                      {choices(i, locale)}
+                    </Text>
+                  ) : null}
                 </Text>
                 <Text tone="secondary">{formatMoney(i.lineTotal, locale)}</Text>
               </View>
@@ -196,3 +202,8 @@ const styles = StyleSheet.create({
   strike: { textDecorationLine: 'line-through' },
   proof: { height: 220, borderRadius: radius.md, backgroundColor: colors.border.subtle },
 });
+
+/** The variant and options the customer chose, as one short line. */
+function choices(i: { variant?: { options: Array<{ value: string }> } | null; options: Array<{ name: { fr: string; en: string } }> }, locale: string): string {
+  return [...(i.variant?.options.map((v) => v.value) ?? []), ...i.options.map((m) => name(m.name, locale))].join(' · ');
+}

@@ -90,6 +90,23 @@ No S3 SDK: uploads to an S3-compatible public bucket are signed with our own AWS
 
 New settings in `.env.example`: `MEDIA_STORAGE` (`local` in development only, `s3` elsewhere), `MEDIA_LOCAL_DIR`, `MEDIA_PUBLIC_URL`, `S3_*` for the public bucket, and `PORTAL_TIME_ZONE` (admin app, default `Africa/Douala`) for sale times typed in the partner portal.
 
+## Dependencies added in step 1.6 and why (CLAUDE.md §19)
+
+| Dependency                                                                   | Why                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `socket.io-client` 4.8.4 (api-client)                                        | Live updates in every app (order changes, new offers, rider jobs) over the existing Socket.IO gateway. Subscriptions are renewed after a reconnect, and every screen reloads once to resync (§12).       |
+| `@react-native-async-storage/async-storage` 3.1.1 (customer, partner, rider) | Drafts (cart, address, parcel form, the order attempt's idempotency key) and session recovery survive an app restart or a lost connection (§12).                                                         |
+| `expo-location` 58.0.22 (customer, rider)                                    | Customer: "use my position" for the address pin. Rider: positions while online, batched and sent when the network allows (§12.3). Foreground only in this step; background tracking comes with step 1.7. |
+| `expo-image-picker` 58.0.10 (rider)                                          | Optional proof-of-delivery photo (§16.9) from the camera.                                                                                                                                                |
+| `expo-image-manipulator` 58.0.16 (rider)                                     | Shrinks the proof photo to 1024 px JPEG before upload, for weak data; the server re-encodes it to WebP without EXIF.                                                                                     |
+| `expo-audio` 58.0.12 and `expo-asset` 58.0.21 (partner)                      | The new-order chime on the orders board (a short WAV in `assets/sounds`), with a test button in Settings.                                                                                                |
+
+All match Expo SDK 58. The admin rider map loads Leaflet lazily (already a dependency from step 1.4), only when the map is opened.
+
+Interface constants marked `// not-a-rule:` (display and battery choices, not business rules): board refresh every 15 s (partner) and 30 s (admin, live orders and riders), prep-time stepper of 5 min, "busy" choices of 10/20/30 extra minutes, rider location sampling floor of 15 s and 25 m, queue of at most 500 positions (the API batch limit), proof photo width 1024 px and quality 0.6. Offer expiry, location freshness, code lengths and all timers come from the Rules center.
+
+New settings in `.env.example`: `S3_PRIVATE_BUCKET` (private bucket for proof photos when `MEDIA_STORAGE=s3`) and `PRIVATE_FILES_LOCAL_DIR` (local folder in development).
+
 ### Generated files
 
 - `pnpm gen:api` rewrites `packages/api-client/openapi.json` and `src/schema.gen.ts`; CI runs `pnpm check:openapi` and fails when they are out of date.
