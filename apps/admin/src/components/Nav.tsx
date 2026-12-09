@@ -4,7 +4,7 @@ import { signOut } from '../app/session-actions';
 import { getTranslator } from '../app/i18n';
 import { canSee, getMe } from '../lib/me';
 
-type Section = 'status' | 'operations' | 'riders' | 'merchants' | 'rules' | 'pricing' | 'zones' | 'modules' | 'catalogue' | 'team' | 'settings';
+type Section = 'status' | 'operations' | 'exceptions' | 'riders' | 'merchants' | 'rules' | 'pricing' | 'zones' | 'modules' | 'catalogue' | 'team' | 'settings';
 
 /** Main menu: only what the person may open (the API still checks every call, §2A.2). */
 export async function Nav({ active }: { active: Section }) {
@@ -13,6 +13,7 @@ export async function Nav({ active }: { active: Section }) {
   const links = [
     { key: 'status', href: '/', label: t('admin.nav.status'), show: true },
     { key: 'operations', href: '/operations', label: t('admin.nav.operations'), show: canSee(me, 'orders.VIEW') },
+    { key: 'exceptions', href: '/exceptions', label: t('admin.nav.exceptions'), show: canSee(me, 'orders.VIEW') },
     { key: 'riders', href: '/riders', label: t('admin.nav.riders'), show: canSee(me, 'riders.VIEW') },
     { key: 'merchants', href: '/merchants', label: t('admin.nav.merchants'), show: canSee(me, 'merchants.VIEW') },
     { key: 'rules', href: '/rules?country=CM', label: t('admin.nav.rules'), show: canSee(me, 'rules.VIEW') },

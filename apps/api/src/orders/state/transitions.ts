@@ -25,7 +25,7 @@ export type Guard =
   | 'ageCheckDone'
   | 'reasonRequired'
   | 'reasonRequiredUnlessCustomer'
-  | 'customerOnlyBeforeAcceptance'
+  | 'cancellationPolicyAllows'
   | 'cashPayment'
   | 'dispatchPrerequisites'
   | 'pendingOfferForActor'
@@ -50,15 +50,16 @@ export const FULFILMENT: readonly Transition<FulfilmentStatus>[] = [
   { from: ['READY_FOR_PICKUP'], to: 'PICKED_UP', actors: ['RIDER'], guards: ['deliveryOrder', 'assignedToActor'], note: 'Assignment ASSIGNED to this rider.' },
   { from: ['PICKED_UP'], to: 'DELIVERED', actors: ['RIDER', 'SUPPORT'], guards: ['assignedToActor', 'handoverVerifiedOrSupport', 'paymentSucceeded', 'ageCheckDone'], note: 'Delivery code (§10.3) or support override with reason; payment SUCCEEDED.' },
   { from: ['READY_FOR_PICKUP'], to: 'COLLECTED', actors: ['MERCHANT'], guards: ['pickupOrDineIn', 'handoverVerifiedOrSupport', 'paymentSucceeded', 'ageCheckDone'], note: 'Pickup code / dine-in check-in; cash collection recorded.' },
-  { from: ['READY_FOR_PICKUP'], to: 'CANCELLED', actors: ['SYSTEM', 'MERCHANT'], guards: ['pickupOrder', 'reasonRequired'], note: 'Pickup no-show after the hold time (§16.24).' },
-  { from: ['PICKED_UP'], to: 'FAILED', actors: ['RIDER', 'SUPPORT'], guards: ['assignedToActor', 'reasonRequired'], note: 'Unreachable, refused, wrong address, age check refused.' },
+  { from: ['READY_FOR_PICKUP'], to: 'CANCELLED', actors: ['SYSTEM', 'MERCHANT'], guards: ['pickupOrder', 'reasonRequired', 'cancellationPolicyAllows'], note: 'Pickup no-show after the hold time (§16.24).' },
+  { from: ['PICKED_UP'], to: 'FAILED', actors: ['RIDER', 'SUPPORT'], guards: ['assignedToActor', 'reasonRequired', 'cancellationPolicyAllows'], note: 'Unreachable, refused, wrong address, age check refused; settled by the cancellation policy (§16.26, §16.27).' },
   {
     from: ['PLACED', 'MERCHANT_ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP'],
     to: 'CANCELLED',
     actors: ['CUSTOMER', 'MERCHANT', 'SUPPORT', 'SYSTEM'],
-    guards: ['customerOnlyBeforeAcceptance', 'reasonRequiredUnlessCustomer', 'notPickedUp'],
-    note: 'Customer only before acceptance; merchant rejects with reason; support with reason. Paid → refund flow; assignment released.',
+    guards: ['reasonRequiredUnlessCustomer', 'notPickedUp', 'cancellationPolicyAllows'],
+    note: 'Per stage and actor (§16.26): fee, refund, compensations and stock. Merchant and support give a reason; support also decides the fault.',
   },
+  { from: ['PICKED_UP'], to: 'CANCELLED', actors: ['SUPPORT'], guards: ['reasonRequired', 'cancellationPolicyAllows'], note: 'Support only, with the refund decision (fault); the goods come back (§16.26).' },
 ];
 
 export const PAYMENT: readonly Transition<PaymentStatus>[] = [
@@ -123,7 +124,7 @@ export const GUARD_DOCS: Record<Guard, string> = {
   ageCheckDone: 'Age-restricted items: ID checked at handover (§16.48).',
   reasonRequired: 'A reason is required.',
   reasonRequiredUnlessCustomer: 'A reason is required, except from the customer.',
-  customerOnlyBeforeAcceptance: 'The customer may cancel only before MERCHANT_ACCEPTED.',
+  cancellationPolicyAllows: 'The cancellation policy allows this actor at this stage (§16.26); support gives the fault.',
   cashPayment: 'Payment method is CASH.',
   dispatchPrerequisites: 'Fulfilment ≥ PLACED and not finished, payment OK (cash or SUCCEEDED), pharmacy checks passed, no pending customer confirmation (§5.4).',
   pendingOfferForActor: 'A rider needs their own pending, unexpired offer made for the current assignment version (§9); system is not limited.',

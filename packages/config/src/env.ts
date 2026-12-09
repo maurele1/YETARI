@@ -71,6 +71,8 @@ export const serverEnvSchema = z.object({
   JOBS_WORKER: z.enum(['on', 'off']).default('on'),
   /** Safety-net sweep for lost dispatch jobs, in seconds; 0 turns it off (tests). */
   DISPATCH_SWEEP_SECONDS: z.coerce.number().int().min(0).default(30),
+  /** Exception timers and watchdogs (§16.27): unpaid, stuck and offline orders, overdue issues; seconds, 0 = off (tests). */
+  EXCEPTIONS_SWEEP_SECONDS: z.coerce.number().int().min(0).default(30),
   /** Number of reverse proxies in front of the API, so the client IP used for limits is correct. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });

@@ -1165,6 +1165,10 @@ model Quote {
   pricing          Json
   parcel           Json?
   ageRestricted    Boolean          @default(false)
+  /// What the job needs from the vehicle (§16.28): largest item size, known total weight, special equipment.
+  sizeClass        SizeClass?
+  weightGrams      Int?
+  equipment        String[]         @default([])
   pickupZoneId     String?          @db.Uuid
   dropoffZoneId    String?          @db.Uuid
   expiresAt        DateTime         @db.Timestamptz(3)
@@ -1212,6 +1216,10 @@ model Order {
   tipMinor                    BigInt             @default(0)
   pickupZoneId                String?            @db.Uuid
   dropoffZoneId               String?            @db.Uuid
+  /// Vehicle capacity the job needs (§16.28), copied from the quote.
+  sizeClass                   SizeClass?
+  weightGrams                 Int?
+  equipment                   String[]           @default([])
   /// Age-restricted items: ID check needed at handover (§16.48).
   ageCheckRequired            Boolean            @default(false)
   ageCheckedAt                DateTime?          @db.Timestamptz(3)
@@ -1240,6 +1248,9 @@ model Order {
   changeRequests              ChangeRequest[]
   offers                      DispatchOffer[]
   handoverCode                HandoverCode?
+  cancellation                OrderCancellation?
+  refunds                     Refund[]
+  issues                      OrderIssue[]
 
   @@index([customerId, createdAt])
   @@index([storeId, fulfilmentStatus])
@@ -1427,8 +1438,10 @@ model RiderProfile {
   statusReason    String?
   statusChangedBy String?       @db.Uuid
   statusChangedAt DateTime?     @db.Timestamptz(3)
-  /// Vehicle type for capacity rules (§16.28, step 1.7b).
+  /// Vehicle type for capacity rules (§16.28): BICYCLE, MOTO, CAR or VAN.
   vehicleType     String        @default("MOTO")
+  /// Equipment the rider carries, e.g. HOT_BAG (§16.28 special handling).
+  equipment       String[]      @default([])
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
   user            User          @relation(fields: [userId], references: [id])
@@ -1483,4 +1496,167 @@ model ContactAccessLog {
 
   @@index([orderId, createdAt])
   @@index([viewerId, createdAt])
+}
+
+// ───────────── Cancellations, refunds, ledger and exceptions (step 1.7b) ─────────────
+
+enum CancellationStage {
+  NOT_PLACED
+  BEFORE_ACCEPTANCE
+  PREPARING
+  READY
+  ON_THE_WAY
+  PICKUP_READY
+  PARCEL_BEFORE_PICKUP
+  PARCEL_RIDER_AT_SENDER
+  PARCEL_PICKED_UP
+}
+
+enum Fault {
+  CUSTOMER
+  MERCHANT
+  RIDER
+  PLATFORM
+  NONE
+}
+
+enum SettlementKind {
+  CANCELLED
+  FAILED
+}
+
+/// How a cancelled or failed order was settled (§16.26): who, at which stage, fault, fee, refund and compensations.
+/// One per order; written in the same transaction as the status change and never changed.
+model OrderCancellation {
+  orderId                String            @id @db.Uuid
+  kind                   SettlementKind
+  stage                  CancellationStage
+  actorType              String
+  actorId                String?           @db.Uuid
+  reasonCode             String?
+  reason                 String?
+  fault                  Fault
+  currency               String            @db.Char(3)
+  /// What the customer had paid online when it happened.
+  paidMinor              BigInt
+  feeMinor               BigInt
+  refundMinor            BigInt
+  merchantCompMinor      BigInt
+  riderCompMinor         BigInt
+  /// The rider who receives the compensation, if any.
+  riderId                String?           @db.Uuid
+  /// Reserved stock not released because the items were already prepared.
+  stockConsumed          Boolean
+  /// The prices and rules used, for disputes (§16.38 never retroactive).
+  policy                 Json
+  createdAt              DateTime          @default(now()) @db.Timestamptz(3)
+  order                  Order             @relation(fields: [orderId], references: [id])
+}
+
+enum RefundStatus {
+  REQUESTED
+  APPROVED
+  SUBMITTED
+  SUCCEEDED
+  FAILED
+}
+
+/// One refund (§7.5): own status, several partial refunds allowed, never more than what was paid.
+model Refund {
+  id                String       @id @default(uuid()) @db.Uuid
+  orderId           String       @db.Uuid
+  /// The payment attempt it refunds (payments arrive in Phase 2).
+  paymentAttemptId  String?      @db.Uuid
+  amountMinor       BigInt
+  currency          String       @db.Char(3)
+  status            RefundStatus @default(REQUESTED)
+  reason            String
+  requestedBy       String?      @db.Uuid
+  /// Null with approvedByPolicy = automatic refund under the cancellation policy.
+  approvedBy        String?      @db.Uuid
+  approvedByPolicy  Boolean      @default(false)
+  providerReference String?
+  failureReason     String?
+  idempotencyKey    String       @unique
+  createdAt         DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime     @updatedAt @db.Timestamptz(3)
+  order             Order        @relation(fields: [orderId], references: [id])
+
+  @@index([orderId])
+  @@index([status])
+}
+
+/// A balanced group of ledger entries for one business event (§8.1). sourceEventId is unique per purpose,
+/// so a repeated event never posts twice.
+model LedgerJournal {
+  id            String        @id @default(uuid()) @db.Uuid
+  purpose       String
+  sourceType    String
+  sourceEventId String
+  countryCode   String        @db.Char(2)
+  currency      String        @db.Char(3)
+  orderId       String?       @db.Uuid
+  createdBy     String?
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  entries       LedgerEntry[]
+
+  @@unique([purpose, sourceEventId])
+  @@index([orderId])
+}
+
+/// Append-only (§8.1): corrections only by reversal or adjustment journals. Debits positive, credits negative.
+model LedgerEntry {
+  id          String        @id @default(uuid()) @db.Uuid
+  journalId   String        @db.Uuid
+  accountId   String
+  amountMinor BigInt
+  currency    String        @db.Char(3)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  journal     LedgerJournal @relation(fields: [journalId], references: [id])
+
+  @@index([accountId, createdAt])
+}
+
+enum IssueStatus {
+  OPEN
+  ESCALATED
+  RESOLVED
+}
+
+enum IssueOwner {
+  CUSTOMER
+  MERCHANT
+  RIDER
+  OPS
+  SUPPORT
+  FINANCE
+}
+
+/// One exception on an order (§16.27): an owner, a timer, an automatic first action and an escalation.
+/// At most one open issue of a kind per order.
+model OrderIssue {
+  id          String      @id @default(uuid()) @db.Uuid
+  orderId     String      @db.Uuid
+  cityId      String      @db.Uuid
+  kind        String
+  status      IssueStatus @default(OPEN)
+  owner       IssueOwner
+  /// When the timer runs out (next automatic action); null = no timer.
+  dueAt       DateTime?   @db.Timestamptz(3)
+  /// Automatic steps already taken (e.g. 1 = merchant reminded).
+  step        Int         @default(0)
+  reportedBy  String?     @db.Uuid
+  note        String?
+  data        Json?
+  escalatedAt DateTime?   @db.Timestamptz(3)
+  resolvedAt  DateTime?   @db.Timestamptz(3)
+  resolvedBy  String?
+  resolution  String?
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+  order       Order       @relation(fields: [orderId], references: [id])
+
+  @@index([cityId, status])
+  @@index([status, dueAt])
+  @@index([orderId])
 }

@@ -1,3 +1,4 @@
+import type { Equipment, VehicleType } from '../rules/registry';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 import { GeoRepository } from '../geo/geo.repository';
@@ -103,11 +104,12 @@ export class AdminDeliveryService {
         where: { assignedRiderId: { in: ids }, assignmentStatus: 'ASSIGNED', fulfilmentStatus: { notIn: [...TERMINAL_FULFILMENT] } },
         select: { id: true, number: true, fulfilmentStatus: true, assignedRiderId: true },
       }),
-      this.prisma.riderProfile.findMany({ where: { userId: { in: ids } }, select: { userId: true, status: true } }),
+      this.prisma.riderProfile.findMany({ where: { userId: { in: ids } }, select: { userId: true, status: true, vehicleType: true, equipment: true } }),
       this.prisma.riderDocument.findMany({ where: { userId: { in: ids }, expiresAt: { lte: new Date() } }, select: { userId: true } }),
     ]);
     const presence = new Map(presences.map((p) => [p.userId, p]));
     const approval = new Map(profiles.map((p) => [p.userId, p.status]));
+    const vehicle = new Map(profiles.map((p) => [p.userId, p]));
     const blocked = new Set(expired.map((d) => d.userId));
     const freshness = await this.dispatch.locationFreshness(cityId);
     return members
@@ -125,6 +127,8 @@ export class AdminDeliveryService {
           activeOrder: job ? { id: job.id, number: job.number, fulfilmentStatus: job.fulfilmentStatus } : null,
           approval: approval.get(m.userId) ?? 'APPLIED',
           documentsExpired: blocked.has(m.userId),
+          vehicleType: (vehicle.get(m.userId)?.vehicleType ?? 'MOTO') as VehicleType,
+          equipment: (vehicle.get(m.userId)?.equipment ?? []) as Equipment[],
         };
       })
       .sort((a, b) => (a.availability === b.availability ? (a.name ?? '').localeCompare(b.name ?? '') : a.availability === 'ONLINE' ? -1 : 1));

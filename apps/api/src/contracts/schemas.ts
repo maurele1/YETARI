@@ -36,6 +36,7 @@ export const MERCHANT_TYPES = ['RESTAURANT', 'GROCERY', 'SHOP', 'PHARMACY'] as c
 export const FULFILMENT_METHODS = ['DELIVERY', 'PICKUP', 'DINE_IN'] as const;
 export const STORE_STATUSES = ['OPEN', 'BUSY', 'PAUSED', 'CLOSED'] as const;
 export const SIZE_CLASSES = ['SMALL', 'MEDIUM', 'LARGE', 'BULKY'] as const;
+export const FAULTS = ['CUSTOMER', 'MERCHANT', 'RIDER', 'PLATFORM', 'NONE'] as const;
 export const PRODUCT_STATUSES = ['DRAFT', 'ACTIVE', 'ARCHIVED'] as const;
 export const PAYMENT_METHODS = ['CASH', 'MTN_MOMO', 'ORANGE_MONEY'] as const;
 export const FULFILMENT_STATUSES = ['CREATED', 'PLACED', 'MERCHANT_ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP', 'PICKED_UP', 'DELIVERED', 'COLLECTED', 'CANCELLED', 'FAILED'] as const;
@@ -651,6 +652,12 @@ export const TransitionInput = z
     version: z.number().int().optional(),
     /** PREPARING: minutes until ready, announced by the merchant (§5.2). */
     prepMinutes: z.number().int().min(1).max(24 * 60).optional(),
+    /** CANCELLED / FAILED: coded reason, e.g. PICKUP_NO_SHOW (§16.26). */
+    reasonCode: z.string().regex(/^[A-Z][A-Z0-9_]{2,39}$/).optional(),
+    /** Support only: who is at fault, which decides fee and refund (§16.26). */
+    fault: z.enum(FAULTS).optional(),
+    /** Support only: waive the customer's fee. */
+    waiveFee: z.boolean().optional(),
   })
   .meta({ id: 'TransitionInput' });
 export const AgeCheckInput = z.object({ result: z.enum(['PASSED', 'REFUSED']), as: z.enum(['MERCHANT', 'RIDER']) }).meta({ id: 'AgeCheckInput' });

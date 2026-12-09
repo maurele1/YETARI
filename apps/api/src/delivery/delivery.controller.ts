@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { CurrentPrincipal, Public, RequirePermission } from '../auth/decorators';
 import { assertCan, can, hasMembership, type Principal } from '../auth/principal';
 import { badRequest, forbidden, parse } from '../common/errors';
-import { AdminOrderQuery, CallInput, DispatchInput, ParcelOptionsQuery, FailInput, HandoverInput, LiveLocationInput, PushDeviceInput, ReleaseInput, RiderApprovalInput, RiderAvailabilityInput, RiderLocationsInput, SearchQuery } from '../contracts/delivery-schemas';
+import { AdminOrderQuery, CallInput, DispatchInput, ParcelOptionsQuery, FailInput, HandoverInput, LiveLocationInput, PushDeviceInput, ReleaseInput, RiderApprovalInput, RiderAvailabilityInput, RiderVehicleInput, RiderLocationsInput, SearchQuery } from '../contracts/delivery-schemas';
 import { readRaw } from '../media/media.controller';
 import { OrdersService, presentOrder } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -68,7 +68,8 @@ export class RiderController {
   @Post('jobs/:orderId/fail')
   @HttpCode(OK)
   fail(@CurrentPrincipal() p: Principal, @Param('orderId', new ParseUUIDPipe()) orderId: string, @Body() body: unknown) {
-    return this.riders.fail(riderId(p), orderId, parse(FailInput, body).reason);
+    const input = parse(FailInput, body);
+    return this.riders.fail(riderId(p), orderId, input.reason, input.reasonCode);
   }
 
   @Post('jobs/:orderId/cash-collected')
@@ -274,6 +275,12 @@ export class AdminDeliveryController {
     const input = parse(RiderApprovalInput, body);
     const r = await this.dispatch.setRiderStatus(p, id, input.status, input.reason);
     return { id: r.userId, approval: r.status, reason: r.statusReason };
+  }
+
+  @Put('riders/:id/vehicle')
+  @RequirePermission('riders.EDIT')
+  vehicle(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    return this.dispatch.setRiderVehicle(p, id, parse(RiderVehicleInput, body));
   }
 
   @Post('orders/:id/release')

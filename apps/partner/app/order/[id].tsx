@@ -212,6 +212,30 @@ export default function OrderScreen() {
         </View>
       ) : null}
 
+      {status === 'READY_FOR_PICKUP' && pickup ? (
+        <Card style={styles.card}>
+          <Text tone="secondary">{t('partner.order.noShowHelp')}</Text>
+          <Button variant="secondary" label={t('partner.order.noShow')} loading={busy === 'noShow'} onPress={() => void run('noShow', (cur) => orders.move(cur, 'CANCELLED', { reason: t('partner.order.noShow'), reasonCode: 'PICKUP_NO_SHOW' }))} />
+        </Card>
+      ) : null}
+      {status === 'FAILED' && o.type !== 'FOOD' ? (
+        <Card style={styles.card}>
+          <Text tone="secondary">{t('partner.order.returnHelp')}</Text>
+          <Button
+            variant="secondary"
+            label={t('partner.order.returnReceived')}
+            loading={busy === 'return'}
+            onPress={() =>
+              void run('return', async (cur) => {
+                const r = await orders.returnReceived(cur.id);
+                setMessage(t('partner.order.returnDone', { n: r.unitsReturned }));
+                return cur;
+              })
+            }
+          />
+        </Card>
+      ) : null}
+
       {message ? (
         <Text weight="semibold" accessibilityLiveRegion="polite">
           {message}

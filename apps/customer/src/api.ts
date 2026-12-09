@@ -19,6 +19,7 @@ export type HandoverCode = Schemas['HandoverCode'];
 export type SearchResult = Schemas['SearchResult'];
 export type Reorder = Schemas['Reorder'];
 export type ChangeRequest = Schemas['ChangeRequest'];
+export type CancellationPreview = Schemas['CancellationPreview'];
 
 const qs = (p: Record<string, string | number | undefined | null>) => {
   const q = new URLSearchParams();
@@ -49,6 +50,10 @@ export const api = {
   tracking: (id: string) => auth.request<Tracking>('GET', `/v1/orders/${id}/tracking`),
   handoverCode: (id: string) => auth.request<HandoverCode>('GET', `/v1/orders/${id}/handover-code`),
   cancel: (o: Order, reason?: string) => auth.request<Order>('POST', `/v1/orders/${o.id}/transitions`, { machine: 'FULFILMENT', to: 'CANCELLED', as: 'CUSTOMER', reason, version: o.version }),
+  /** What cancelling now would cost, from the server's policy (§16.26); shown before confirming. */
+  cancellationPreview: (id: string) => auth.request<CancellationPreview>('GET', `/v1/orders/${id}/cancellation`),
+  /** No rider found: keep waiting or cancel for free (§16.27). */
+  noRider: (id: string, choice: 'WAIT' | 'CANCEL') => auth.request<Order>('POST', `/v1/orders/${id}/no-rider`, { choice }),
   answer: (orderId: string, crId: string, choice: 'SUBSTITUTE' | 'REMOVE' | 'CANCEL') => auth.request<Order>('POST', `/v1/orders/${orderId}/change-requests/${crId}/answer`, { choice }),
   reorder: (id: string) => auth.request<Reorder>('GET', `/v1/orders/${id}/reorder`),
   parcelOptions: (country: string) => auth.request<Schemas['ParcelOptions']>('GET', `/v1/parcels/options?${qs({ country })}`),

@@ -6,6 +6,7 @@ import { RoutingService } from '../maps/routing.service';
 import { OrderEvents } from '../orders/order-events';
 import { TERMINAL_FULFILMENT } from '../orders/state/transitions';
 import { ContactService } from './contact.service';
+import { ExceptionsService } from '../exceptions/exceptions.service';
 import { HandoverService } from '../orders/handover.service';
 import { OrdersService, orderInclude, type OrderWithItems } from '../orders/orders.service';
 import { OrderStateService, type Actor } from '../orders/state/order-state.service';
@@ -53,6 +54,7 @@ export class RiderService {
     private readonly contacts: ContactService,
     private readonly routing: RoutingService,
     private readonly events: OrderEvents,
+    private readonly exceptions: ExceptionsService,
   ) {}
 
   async status(riderId: string) {
@@ -151,9 +153,10 @@ export class RiderService {
     return this.job(riderId, orderId);
   }
 
-  async fail(riderId: string, orderId: string, reason: string) {
+  async fail(riderId: string, orderId: string, reason: string, reasonCode: string) {
     await this.myJob(riderId, orderId);
-    await this.state.transition(orderId, { machine: 'FULFILMENT', to: 'FAILED', actor: this.actor(riderId), reason });
+    if (reasonCode === 'RECIPIENT_UNREACHABLE') await this.exceptions.assertWaitOver(orderId);
+    await this.state.transition(orderId, { machine: 'FULFILMENT', to: 'FAILED', actor: this.actor(riderId), reason, reasonCode: reasonCode === 'OTHER' ? null : reasonCode });
     return this.presentJob(await this.orders.get(orderId), riderId);
   }
 
@@ -230,6 +233,7 @@ export class RiderService {
       route: next ? await this.routeFrom(riderId, next, o) : null,
       arrivedAtPickupAt: o.arrivedAtPickupAt?.toISOString() ?? null,
       arrivedAtDropoffAt: o.arrivedAtDropoffAt?.toISOString() ?? null,
+      issues: active ? await this.exceptions.riderView(o.id) : [],
       canCall: open,
       items: o.items
         .filter((i) => i.status === 'ACTIVE')

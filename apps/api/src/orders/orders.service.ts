@@ -153,6 +153,9 @@ export class OrdersService {
             pickupZoneId: quote.pickupZoneId,
             dropoffZoneId: quote.dropoffZoneId,
             ageCheckRequired: quote.ageRestricted,
+            sizeClass: quote.sizeClass,
+            weightGrams: quote.weightGrams,
+            equipment: quote.equipment,
             items: {
               create: items.map((i, position) => ({
                 position,
@@ -268,7 +271,11 @@ export class OrdersService {
    */
   async completeHandover(o: OrderWithItems, code: string, actor: Actor) {
     const r = await this.handover.verify(o, code, { type: actor.type, id: actor.id as string });
-    if (!r.ok) throw conflict(r.code, r.attemptsLeft !== undefined ? { attemptsLeft: r.attemptsLeft } : undefined);
+    if (!r.ok) {
+      // Too many wrong codes: support takes over (§10.3, §16.27).
+      if (r.code === 'HANDOVER_CODE_LOCKED') this.state.announce(o, 'HANDOVER:LOCKED');
+      throw conflict(r.code, r.attemptsLeft !== undefined ? { attemptsLeft: r.attemptsLeft } : undefined);
+    }
     const to = o.fulfilmentMethod === 'DELIVERY' ? 'DELIVERED' : 'COLLECTED';
     let pending: string | null = null;
     try {

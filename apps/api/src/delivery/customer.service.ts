@@ -11,6 +11,8 @@ import { LiveGateway } from '../live/live.gateway';
 import { OrderEvents } from '../orders/order-events';
 import { TERMINAL_FULFILMENT } from '../orders/state/transitions';
 import { DispatchService } from './dispatch.service';
+import { ExceptionsService } from '../exceptions/exceptions.service';
+import { presentCancellation } from '../orders/cancellation/cancellation.service';
 
 const SEARCH_LIMIT = 30; // not-a-rule: results per search
 const FAVOURITES_LIMIT = 100; // not-a-rule: favourites shown
@@ -35,6 +37,7 @@ export class CustomerService implements OnModuleInit, OnModuleDestroy {
     private readonly geo: GeoRepository,
     private readonly live: LiveGateway,
     private readonly events: OrderEvents,
+    private readonly exceptions: ExceptionsService,
   ) {}
 
   onModuleInit() {
@@ -179,6 +182,7 @@ export class CustomerService implements OnModuleInit, OnModuleDestroy {
       rider = { firstName: user?.displayName?.split(/\s+/)[0] ?? null, location, locationAt: presence?.locationAt?.toISOString() ?? null, stale: this.dispatch.isStale(presence?.locationAt ?? null, freshness) };
     }
     const sharing = active ? (await this.geo.customerLiveLocation(o.id)) !== null : false;
+    const [issue, cancellation] = await Promise.all([this.exceptions.customerIssue(o.id), active ? null : this.prisma.orderCancellation.findUnique({ where: { orderId: o.id } })]);
     return {
       orderId: o.id,
       version: o.version,
@@ -188,6 +192,10 @@ export class CustomerService implements OnModuleInit, OnModuleDestroy {
       rider,
       arrivedAt: o.arrivedAtDropoffAt?.toISOString() ?? null,
       sharingLocation: sharing,
+      /** An exception the customer should know about (§16.27), e.g. no rider found. */
+      issue,
+      /** How a cancelled or failed order was settled: fee and refund (§16.26). */
+      cancellation: cancellation ? presentCancellation(cancellation) : null,
       events: events.map((e) => ({ id: e.id, machine: e.machine, actorType: e.actorType, fromState: e.fromState, toState: e.toState, reason: e.reason, createdAt: e.createdAt.toISOString() })),
     };
   }

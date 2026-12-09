@@ -3,7 +3,7 @@ import type { RuleDefinition } from './types';
 
 export * from './types';
 export * from './modules';
-export { RULES } from './rules';
+export { EQUIPMENT, RULES, VEHICLE_TYPES, type Equipment, type VehicleType } from './rules';
 
 const byKey = new Map<string, RuleDefinition>();
 for (const rule of RULES) {

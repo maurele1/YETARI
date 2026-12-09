@@ -13,8 +13,10 @@ export const orders = {
   get: (id: string) => auth.request<Order>('GET', `/v1/orders/${id}`),
   store: (id: string) => auth.request<Schemas['StoreDetail']>('GET', `/v1/partner/stores/${id}`),
   setStatus: (id: string, status: StoreStatus, busyExtraMinutes?: number) => auth.request<Schemas['StoreStatusResult']>('POST', `/v1/partner/stores/${id}/status`, { status, busyExtraMinutes, reason: null }),
-  move: (o: Order, to: string, extra: { reason?: string; prepMinutes?: number } = {}) =>
+  move: (o: Order, to: string, extra: { reason?: string; reasonCode?: string; prepMinutes?: number } = {}) =>
     auth.request<Order>('POST', `/v1/orders/${o.id}/transitions`, { machine: 'FULFILMENT', to, as: 'MERCHANT', version: o.version, ...extra }),
+  /** Goods of a failed delivery are back in the store (§16.27): tracked stock returns. */
+  returnReceived: (orderId: string) => auth.request<{ orderId: string; unitsReturned: number }>('POST', `/v1/orders/${orderId}/return-received`),
   /** Cash paid at the counter (pickup, §7.9). */
   cashReceived: (o: Order) => auth.request<Order>('POST', `/v1/orders/${o.id}/transitions`, { machine: 'PAYMENT', to: 'SUCCEEDED', as: 'MERCHANT', version: o.version }),
   missing: (orderId: string, orderItemId: string, substitute: { variantId: string; quantity: number } | null, note?: string) =>

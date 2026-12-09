@@ -4,6 +4,7 @@ import { CALL_PROVIDER, DirectCallProvider, type CallProvider } from '../calls/c
 import { SERVER_ENV } from '../infra/tokens';
 import { AuthModule } from '../auth/auth.module';
 import { LiveModule } from '../live/live.module';
+import { ExceptionsModule } from '../exceptions/exceptions.module';
 import { OrdersModule } from '../orders/orders.module';
 import { RulesModule } from '../rules/rules.module';
 import { AdminDeliveryService } from './admin-delivery.service';
@@ -20,7 +21,7 @@ import { RiderService } from './rider.service';
 
 /** Delivery (steps 1.6–1.7): rider app, automatic and manual dispatch, handover, calls, live location, tracking, search, favourites, reorder, notifications. */
 @Module({
-  imports: [OrdersModule, RulesModule, AuthModule, LiveModule],
+  imports: [OrdersModule, RulesModule, AuthModule, LiveModule, ExceptionsModule],
   controllers: [RiderController, OrderDeliveryController, CustomerDeliveryController, AdminDeliveryController, DevPaymentController],
   providers: [
     DispatchService,

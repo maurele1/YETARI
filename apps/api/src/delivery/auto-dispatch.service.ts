@@ -5,6 +5,7 @@ import type { Order, Prisma } from '../generated/prisma/client';
 import { GeoRepository, type LatLng } from '../geo/geo.repository';
 import { JobQueueService } from '../infra/job-queue.service';
 import { SERVER_ENV } from '../infra/tokens';
+import { CapacityService, loadOf } from '../orders/capacity.service';
 import { OrderEvents, type OrderChanged } from '../orders/order-events';
 import { OrderStateService, type Actor } from '../orders/state/order-state.service';
 import { TERMINAL_FULFILMENT } from '../orders/state/transitions';
@@ -111,6 +112,7 @@ export class AutoDispatchService implements OnModuleInit, OnModuleDestroy {
     private readonly dispatch: DispatchService,
     private readonly events: OrderEvents,
     private readonly jobs: JobQueueService,
+    private readonly capacity: CapacityService,
     @Inject(SERVER_ENV) private readonly env: ServerEnv,
   ) {}
 
@@ -186,7 +188,17 @@ export class AutoDispatchService implements OnModuleInit, OnModuleDestroy {
     if (!pickup) return 'NOT_READY';
 
     const steps = radiusSteps(r['dispatch.startRadiusMeters'], r['dispatch.radiusStepMeters'], r['dispatch.maxRadiusMeters']);
-    const all = await this.geo.dispatchCandidates({ cityId: o.cityId, orderId: o.id, pickup, radiusMeters: steps[steps.length - 1] as number, freshnessSeconds: r['dispatch.locationFreshness'], limit: CANDIDATE_LIMIT });
+    const vehicleTypes = await this.capacity.vehiclesFor(loadOf(o), this.scope(o));
+    const all = await this.geo.dispatchCandidates({
+      cityId: o.cityId,
+      orderId: o.id,
+      pickup,
+      radiusMeters: steps[steps.length - 1] as number,
+      freshnessSeconds: r['dispatch.locationFreshness'],
+      limit: CANDIDATE_LIMIT,
+      vehicleTypes,
+      equipment: o.equipment,
+    });
     const radius = steps.find((s) => all.some((c) => c.distanceMeters <= s));
     if (radius === undefined) return this.noRider(o, r);
     const near = all.filter((c) => c.distanceMeters <= radius);

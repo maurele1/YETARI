@@ -8,7 +8,7 @@ export interface OpsFormState {
   message?: string;
 }
 
-/** Dispatch tools, rider approval and merchant decisions (§9, §16.5, §16.15). The API checks dispatch.EDIT / riders.EDIT / merchants.* in scope and audits each one. */
+/** Dispatch tools, rider approval and vehicle, merchant decisions, exceptions and support cancellations (§9, §16.5, §16.15, §16.26, §16.27, §16.28). The API checks dispatch.EDIT / riders.EDIT / merchants.* in scope and audits each one. */
 export async function opsAction(_prev: OpsFormState, form: FormData): Promise<OpsFormState> {
   const op = String(form.get('op'));
   const id = encodeURIComponent(String(form.get('id') ?? '').trim());
@@ -30,9 +30,23 @@ export async function opsAction(_prev: OpsFormState, form: FormData): Promise<Op
     case 'storeStatus':
       r = await adminApi(`/v1/admin/stores/${id}/status`, { method: 'POST', body: { status: String(form.get('status')), reason } });
       break;
+    case 'riderVehicle':
+      r = await adminApi(`/v1/admin/riders/${id}/vehicle`, { method: 'PUT', body: { vehicleType: String(form.get('vehicleType')), equipment: form.getAll('equipment').map(String), reason } });
+      break;
+    case 'resolveIssue':
+      r = await adminApi(`/v1/admin/issues/${id}/resolve`, { method: 'POST', body: { resolution: reason } });
+      break;
+    case 'reissueCode':
+      r = await adminApi(`/v1/admin/orders/${id}/handover-code/reissue`, { method: 'POST', body: { reason } });
+      break;
+    case 'supportCancel':
+      // Support says whose fault it is and may waive the customer's fee (§16.26); the API applies the policy.
+      r = await adminApi(`/v1/orders/${id}/transitions`, { method: 'POST', body: { machine: 'FULFILMENT', to: 'CANCELLED', as: 'SUPPORT', reason, fault: String(form.get('fault')), waiveFee: form.get('waiveFee') === 'on' } });
+      break;
     default:
       return { ok: false };
   }
+  revalidatePath('/exceptions');
   revalidatePath('/operations');
   revalidatePath('/riders');
   revalidatePath('/merchants');

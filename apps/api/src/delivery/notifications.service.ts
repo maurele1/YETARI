@@ -30,6 +30,16 @@ const NOTICES: Record<string, Notice[]> = {
   CHANGE_REQUEST: [{ audience: 'customer', title: 'notify.order.missingItem.title', body: 'notify.order.missingItem.body' }],
   'ASSIGNMENT:RELEASED': [{ audience: 'rider', title: 'notify.rider.released.title', body: 'notify.rider.released.body' }],
   'ARRIVED:DROPOFF': [{ audience: 'customer', title: 'notify.order.riderArrived.title', body: 'notify.order.riderArrived.body' }],
+  // Exceptions (§16.27): the customer hears what happens and what they can do; the owner gets the reminder.
+  'ISSUE:MERCHANT_REMINDER': [{ audience: 'merchant', title: 'notify.merchant.reminder.title', body: 'notify.merchant.reminder.body' }],
+  'ISSUE:NO_RIDER_FOUND': [{ audience: 'customer', title: 'notify.issue.noRider.title', body: 'notify.issue.noRider.body' }],
+  'ISSUE:WRONG_ADDRESS': [{ audience: 'customer', title: 'notify.issue.wrongAddress.title', body: 'notify.issue.wrongAddress.body' }],
+  'ISSUE:RECIPIENT_UNREACHABLE': [{ audience: 'customer', title: 'notify.issue.unreachable.title', body: 'notify.issue.unreachable.body' }],
+  'ISSUE:RECIPIENT_WAIT_OVER': [{ audience: 'rider', title: 'notify.rider.waitOver.title', body: 'notify.rider.waitOver.body' }],
+  'ISSUE:HANDOVER_CODE_LOCKED': [{ audience: 'customer', title: 'notify.issue.codeLocked.title', body: 'notify.issue.codeLocked.body' }],
+  'ISSUE:PICKUP_NOT_COLLECTED': [{ audience: 'customer', title: 'notify.issue.pickupWaiting.title', body: 'notify.issue.pickupWaiting.body' }],
+  'ISSUE:RIDER_INCIDENT': [{ audience: 'customer', title: 'notify.issue.incident.title', body: 'notify.issue.incident.body' }],
+  'REFUND:SUCCEEDED': [{ audience: 'customer', title: 'notify.refund.done.title', body: 'notify.refund.done.body' }],
 };
 
 /**

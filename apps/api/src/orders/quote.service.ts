@@ -18,6 +18,7 @@ import { MatrixService, type MatrixPrice } from '../pricing/matrix.service';
 import { PricingService, type ResolvedPrice } from '../pricing/pricing.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RulesService } from '../rules/rules.service';
+import { CapacityService, type Load } from './capacity.service';
 
 export type QuoteInput = z.infer<typeof QuoteRequest>;
 
@@ -85,6 +86,7 @@ interface Built {
   parcel: Record<string, unknown> | null;
   ageRestricted: boolean;
   subtotalMinor: bigint;
+  load: Load;
 }
 
 const money = (amountMinor: bigint, currency: string) => ({ amountMinor: amountMinor.toString(), currency });
@@ -117,6 +119,7 @@ export class QuoteService {
     private readonly matrix: MatrixService,
     private readonly rules: RulesService,
     private readonly readiness: ReadinessService,
+    private readonly capacity: CapacityService,
   ) {}
 
   async create(customerId: string, input: QuoteInput, at: Date = new Date()): Promise<Quote> {
@@ -154,6 +157,9 @@ export class QuoteService {
         pricing: JSON.parse(JSON.stringify(pricing)) as Prisma.InputJsonValue,
         parcel: b.parcel ? (b.parcel as Prisma.InputJsonValue) : Prisma.DbNull,
         ageRestricted: b.ageRestricted,
+        sizeClass: b.load.sizeClass,
+        weightGrams: b.load.weightGrams,
+        equipment: [...b.load.equipment],
         pickupZoneId: b.pickup?.zoneId ?? null,
         dropoffZoneId: b.dropoff?.zoneId ?? null,
         expiresAt: new Date(at.getTime() + validity * 1000), // not-a-rule: seconds to ms
@@ -305,7 +311,16 @@ export class QuoteService {
     if (store && dropoff && input.fulfilmentMethod === 'DELIVERY' && store.servedZoneIds.length > 0 && !store.servedZoneIds.includes(dropoff.zoneId)) throw badRequest('OUT_OF_DELIVERY_AREA');
 
     // Items with options (§16.3) — one store per order (§16.30).
-    const { items, subtotalMinor, largestSize, ageRestricted } = store ? await this.snapshotItems(store, input, at) : { items: [], subtotalMinor: 0n, largestSize: input.parcel?.sizeClass ?? null, ageRestricted: false };
+    const { items, subtotalMinor, largestSize, weightGrams, ageRestricted } = store
+      ? await this.snapshotItems(store, input, at)
+      : { items: [], subtotalMinor: 0n, largestSize: input.parcel?.sizeClass ?? null, weightGrams: input.parcel?.weightGrams ?? null, ageRestricted: false };
+
+    // Vehicle capacity (§16.28): refuse what no vehicle in service here can carry.
+    const scope = { zoneId: pickup.zoneId };
+    const load: Load = { sizeClass: largestSize, weightGrams, equipment: await this.capacity.equipmentFor(input.type, scope, at) };
+    if (input.fulfilmentMethod === 'DELIVERY' && (await this.capacity.vehiclesFor(load, scope, at)).length === 0) {
+      throw badRequest('NO_VEHICLE_FOR_ORDER', { sizeClass: largestSize, weightGrams });
+    }
     if (ageRestricted && !input.ageConfirmed) throw badRequest('AGE_CONFIRMATION_REQUIRED');
     if (store?.minimumOrderMinor !== null && store?.minimumOrderMinor !== undefined && subtotalMinor < store.minimumOrderMinor) {
       throw badRequest('BELOW_STORE_MINIMUM', { minimum: money(store.minimumOrderMinor, currency) });
@@ -372,6 +387,7 @@ export class QuoteService {
       parcel,
       ageRestricted,
       subtotalMinor,
+      load,
     };
   }
 
@@ -415,6 +431,7 @@ export class QuoteService {
     });
     let subtotal = 0n;
     let largest = 0;
+    let grams: number | null = null;
     let ageRestricted = false;
     // Same variant on several lines: the total wanted must be available (§16.15 no overselling).
     const wanted = new Map<string, number>();
@@ -447,6 +464,8 @@ export class QuoteService {
       const line = unit * BigInt(item.quantity);
       subtotal += line;
       largest = Math.max(largest, SIZE_ORDER.indexOf(p.sizeClass));
+      // Only known weights are added up (§16.28); a product without a weight counts as zero.
+      if (p.weightGrams !== null) grams = (grams ?? 0) + p.weightGrams * item.quantity;
       ageRestricted ||= p.ageRestricted;
       const types = p.optionTypes as unknown as OptionType[];
       return {
@@ -463,7 +482,7 @@ export class QuoteService {
         variantVersion: v.version,
       };
     });
-    return { items, subtotalMinor: subtotal, largestSize: SIZE_ORDER[largest] as SizeClass, ageRestricted };
+    return { items, subtotalMinor: subtotal, largestSize: SIZE_ORDER[largest] as SizeClass, weightGrams: grams, ageRestricted };
   }
 
   /** §7.9: cash only when the customer goes to the merchant (or if cash on delivery is re-enabled); each method is its own module. */

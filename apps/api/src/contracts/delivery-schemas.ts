@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { EQUIPMENT, VEHICLE_TYPES } from '../rules/registry';
+import { CancellationDto, CustomerIssue } from './exceptions-schemas';
 import { FULFILMENT_STATUSES, I18nName, Id, LatLng, Money, Order, OrderEventDto, ORDER_TYPES, StoreSummary } from './schemas';
 
 /**
@@ -70,6 +72,8 @@ export const RiderJob = z
     route: z.object({ distanceMeters: z.number().int(), durationSeconds: z.number().int(), fallback: z.boolean() }).nullable(),
     arrivedAtPickupAt: z.iso.datetime().nullable(),
     arrivedAtDropoffAt: z.iso.datetime().nullable(),
+    /** Problems the rider reported on this job (§16.27); `dueAt` ends the wait at the door. */
+    issues: z.array(z.object({ kind: z.string(), status: z.enum(['OPEN', 'ESCALATED', 'RESOLVED']), dueAt: z.iso.datetime().nullable() })),
     /** Whether the call buttons work (active order plus the grace period, §16.6). */
     canCall: z.boolean(),
     items: z.array(z.object({ name: I18nName, quantity: z.number().int(), options: z.string() })),
@@ -115,7 +119,9 @@ export const RiderStatus = z
     offers: z.array(RiderOffer),
   })
   .meta({ id: 'RiderStatus' });
-export const FailInput = z.object({ reason }).meta({ id: 'FailInput' });
+export const FAIL_REASONS = ['RECIPIENT_UNREACHABLE', 'REFUSED_AT_DOOR', 'WRONG_ADDRESS', 'AGE_CHECK_REFUSED', 'INCIDENT', 'OTHER'] as const;
+/** A failed delivery (§16.27): the coded reason decides who pays (§16.26); unreachable needs the wait at the door first. */
+export const FailInput = z.object({ reason, reasonCode: z.enum(FAIL_REASONS).default('OTHER') }).meta({ id: 'FailInput' });
 
 // ───────────── Calls and the customer's live location (§16.6, §16.23) ─────────────
 
@@ -138,6 +144,11 @@ export const LiveLocationInput = z
 export const DispatchInput = z.object({ riderId: Id, reason }).meta({ id: 'DispatchInput' });
 export const ReleaseInput = z.object({ reason }).meta({ id: 'ReleaseInput' });
 export const RiderApprovalInput = z.object({ status: z.enum(['APPROVED', 'SUSPENDED', 'DEACTIVATED', 'REJECTED']), reason }).meta({ id: 'RiderApprovalInput' });
+/** The rider's vehicle and equipment decide which jobs they may receive (§16.28). */
+export const RiderVehicleInput = z
+  .object({ vehicleType: z.enum(VEHICLE_TYPES), equipment: z.array(z.enum(EQUIPMENT)).max(EQUIPMENT.length).default([]), reason })
+  .meta({ id: 'RiderVehicleInput' });
+export const RiderVehicle = z.object({ id: Id, vehicleType: z.enum(VEHICLE_TYPES), equipment: z.array(z.enum(EQUIPMENT)) }).meta({ id: 'RiderVehicle' });
 /** One offer of an order with the dispatcher's reasoning (§16.18 "for audits and disputes"). */
 export const AdminOffer = z
   .object({
@@ -202,6 +213,8 @@ export const AdminRider = z
     approval: z.enum(['APPLIED', 'DOCUMENTS_SUBMITTED', 'TRAINING', 'APPROVED', 'REJECTED', 'SUSPENDED', 'DEACTIVATED']),
     /** An expired document blocks dispatch (§16.5). */
     documentsExpired: z.boolean(),
+    vehicleType: z.enum(VEHICLE_TYPES),
+    equipment: z.array(z.enum(EQUIPMENT)),
   })
   .meta({ id: 'AdminRider' });
 
@@ -222,6 +235,8 @@ export const Tracking = z
     arrivedAt: z.iso.datetime().nullable(),
     /** Whether the customer is sharing their live position with the rider now. */
     sharingLocation: z.boolean(),
+    issue: CustomerIssue.nullable(),
+    cancellation: CancellationDto.nullable(),
     events: z.array(OrderEventDto),
   })
   .meta({ id: 'Tracking' });

@@ -49,6 +49,27 @@ export class HandoverService {
   }
 
   /**
+   * Support unlocks a locked or expired code after checking who is at the door
+   * (§16.27): a fresh code replaces the old one, attempts start again, and only
+   * the customer can see it. Refused once the code was used.
+   */
+  async reissue(order: Pick<Order, 'id' | 'countryCode'>): Promise<void> {
+    const scope = { countryCode: order.countryCode };
+    const [digits, validity] = await Promise.all([this.rules.get('security.handoverCode.digits', scope), this.rules.get('security.handoverCode.validity', scope)]);
+    const code = this.crypto.otpCode(digits.value as number);
+    const n = await this.prisma.handoverCode.updateMany({
+      where: { orderId: order.id, usedAt: null },
+      data: {
+        codeHmac: this.crypto.hmac(`${HMAC_PURPOSE}:${order.id}`, code),
+        codeEnc: this.crypto.encrypt(code),
+        attempts: 0,
+        expiresAt: new Date(Date.now() + (validity.value as number) * MS_PER_SECOND),
+      },
+    });
+    if (n.count === 0) throw conflict('HANDOVER_CODE_USED');
+  }
+
+  /**
    * Checks a code given at the door or the counter. A wrong code counts an
    * attempt (kept even though the handover fails); after the limit the code is
    * locked and only support can confirm the handover. Success marks the code
