@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Linking, StyleSheet, Switch, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { CircleCheck, Circle } from 'lucide-react-native';
-import { Button, Card, ErrorNotice, Screen, StatusBadge, Text, colors, errorText, formatMoney, formatTime, radius, screenStyles, spacing, useAccount, useLive, useResource } from '@yetari/ui/native';
+import { Button, Card, ErrorNotice, Screen, StatusBadge, Text, TileMap, colors, errorText, formatMoney, formatTime, radius, screenStyles, spacing, useAccount, useLive, useResource, type MapPoint } from '@yetari/ui/native';
 import { auth } from '../../src/account';
-import { api, name, type HandoverCode } from '../../src/api';
+import { api, mapAttribution, mapTiles, name, type HandoverCode } from '../../src/api';
 import { useCart } from '../../src/cart';
 import { finished, parcelSteps, statusKind, steps } from '../../src/status';
+import { useShareLocation } from '../../src/useShareLocation';
 
-/** Order tracking: status steps, rider, delivery code, changes to approve, reorder (§5, §10.3, §12.1, §16.9). */
+const RIDER_REFRESH_MS = 20_000; // not-a-rule: how often the rider's position is refreshed on screen
+
+/** Order tracking: status steps, rider approaching on a map, live location sharing, calls, delivery code, changes to approve, reorder (§5, §10.3, §12.1, §16.6, §16.9, §16.23). */
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useAccount();
@@ -30,6 +33,22 @@ export default function OrderScreen() {
   });
 
   const o = order.data;
+  const tr = tracking.data;
+  const [wantShare, setWantShare] = useState<boolean | null>(null);
+  const riderActive = !!tr?.rider && !finished(tr.fulfilmentStatus);
+  const sharing = useShareLocation(id, riderActive && (wantShare ?? tr?.sharingLocation ?? false));
+  const toggleShare = (v: boolean) => {
+    setWantShare(v);
+    if (!v) void api.stopSharing(id).then(() => tracking.reload()).catch(() => undefined);
+  };
+
+  // The rider's position moves without the order changing: refresh it while a rider holds the job.
+  useEffect(() => {
+    if (!riderActive) return;
+    const timer = setInterval(() => void tracking.reload(), RIDER_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [riderActive, tracking.reload]);
+
   useEffect(() => {
     if (o?.proofPhoto) void auth.accessToken().then(setToken);
   }, [o?.proofPhoto]);
@@ -62,7 +81,11 @@ export default function OrderScreen() {
     }
   };
 
-  const tr = tracking.data;
+  const callTo = (to: 'PICKUP' | 'RIDER') =>
+    run(`call-${to}`, async () => {
+      const r = await api.call(id, to);
+      await Linking.openURL(`tel:${r.dial.replace(/[^\d+]/g, '')}`);
+    });
   const status = tr?.fulfilmentStatus ?? o?.fulfilmentStatus ?? 'CREATED';
   const list = o?.type === 'PARCEL' ? parcelSteps : steps(o?.fulfilmentMethod ?? 'DELIVERY');
   const reached = list.indexOf(status);
@@ -124,9 +147,34 @@ export default function OrderScreen() {
           {tr?.rider ? (
             <Card style={styles.card}>
               <Text weight="semibold">{t('customer.order.rider', { name: tr.rider.firstName ?? t('customer.order.riderUnnamed') })}</Text>
+              {riderActive && (tr.rider.location || o.dropoff) ? (
+                <TileMap
+                  points={[
+                    ...(tr.rider.location ? [{ id: 'rider', ...tr.rider.location, mark: t('customer.map.riderMark'), tone: (tr.rider.stale ? 'pending' : 'navy') as MapPoint['tone'] }] : []),
+                    ...(o.dropoff ? [{ id: 'home', ...o.dropoff.location, mark: t('customer.map.homeMark'), tone: 'gold' as const }] : []),
+                  ]}
+                  line={tr.rider.location && o.dropoff ? ['rider', 'home'] : null}
+                  tileUrl={mapTiles}
+                  attribution={mapAttribution}
+                  accessibilityLabel={t('customer.map.label')}
+                />
+              ) : null}
               <Text tone={tr.rider.stale ? 'error' : 'secondary'}>
                 {tr.rider.locationAt ? t(tr.rider.stale ? 'customer.order.riderStale' : 'customer.order.riderSeen', { time: formatTime(tr.rider.locationAt, locale) }) : t('customer.order.riderNoPosition')}
               </Text>
+              {tr.arrivedAt && !done ? <StatusBadge kind="success" label={t('customer.order.riderArrived', { time: formatTime(tr.arrivedAt, locale) })} /> : null}
+              {riderActive ? (
+                <>
+                  <View style={screenStyles.row}>
+                    <Text style={styles.flex}>{t('customer.share.label')}</Text>
+                    <Switch value={sharing !== 'off' && sharing !== 'denied'} onValueChange={toggleShare} accessibilityLabel={t('customer.share.label')} />
+                  </View>
+                  <Text variant="bodySmall" tone={sharing === 'denied' ? 'error' : 'secondary'}>
+                    {sharing === 'denied' ? t('customer.share.denied') : sharing === 'on' ? t('customer.share.on') : t('customer.share.help')}
+                  </Text>
+                  <Button variant="secondary" label={t('customer.order.callRider')} loading={busy === 'call-RIDER'} onPress={() => void callTo('RIDER')} />
+                </>
+              ) : null}
             </Card>
           ) : null}
 

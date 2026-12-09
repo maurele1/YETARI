@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { AccountGate, AccountProvider, LiveProvider, MaintenanceScreen, colors, interFonts, useAccount } from '@yetari/ui/native';
 import { live } from '../src/rider';
+import '../src/backgroundLocation';
 import { auth, country, store } from '../src/account';
 import { deviceLocales } from '../src/i18n';
 import { useAppGate } from '../src/useAppGate';

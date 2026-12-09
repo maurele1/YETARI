@@ -33,6 +33,7 @@
     "@yetari/i18n": "workspace:*",
     "@yetari/money": "workspace:*",
     "@yetari/shared-types": "workspace:*",
+    "bullmq": "6.7.8",
     "exceljs": "4.4.0",
     "ioredis": "5.11.1",
     "reflect-metadata": "0.2.2",

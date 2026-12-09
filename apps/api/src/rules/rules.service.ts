@@ -82,6 +82,12 @@ export class RulesService {
   }
 
   /** Resolves many keys in one query for an already-resolved scope. */
+  /** Several rule values for one place at once, by key. */
+  async values<T extends Record<string, unknown>>(keys: readonly (keyof T & string)[], ctx: ScopeContext = {}, at: Date = new Date()): Promise<T> {
+    const resolved = await this.resolveMany(keys, await this.scopes.resolve(ctx), at);
+    return Object.fromEntries(resolved.map((r, i) => [keys[i], r.value])) as T;
+  }
+
   async resolveMany(keys: readonly string[], scope: ResolvedScope, at: Date = new Date()): Promise<ResolvedRule[]> {
     const defs = keys.map((k) => getRuleDefinition(k));
     const rows = await this.prisma.ruleChange.findMany({

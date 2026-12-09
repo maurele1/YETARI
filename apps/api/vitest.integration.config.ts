@@ -25,6 +25,9 @@ export default defineConfig(async () => {
   process.env.INTEGRATION_ADMIN_DATABASE_URL = base.toString();
   process.env.INTEGRATION_RUN_DATABASE = runDb;
   process.env.DATABASE_URL = runUrl.toString();
+  // Jobs of this run stay apart from other runs; the safety-net sweep would race the tests' own timing.
+  process.env.QUEUE_PREFIX = `yetari-${runDb}`;
+  process.env.DISPATCH_SWEEP_SECONDS = '0';
 
   return {
     plugins: [swc.vite({ module: { type: 'es6' } })],

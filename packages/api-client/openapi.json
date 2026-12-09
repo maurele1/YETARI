@@ -325,7 +325,10 @@
             "type": "string"
           },
           "contactPhone": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "zoneId": {
             "type": "string",
@@ -433,6 +436,236 @@
             "maxLength": 30
           }
         }
+      },
+      "AdminOffer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "riderId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "riderName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "ACCEPTED",
+              "REJECTED",
+              "TIMEOUT",
+              "INVALIDATED"
+            ]
+          },
+          "offeredBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "respondedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "radiusMeters": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "distanceMeters": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etaSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scoring": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "enum": [
+                      "ONLY_CANDIDATE",
+                      "BEST_QUALITY",
+                      "FAIRNESS"
+                    ]
+                  },
+                  "radiusMeters": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "candidates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "riderId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "distanceMeters": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "etaSeconds": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "comparable": {
+                          "type": "boolean"
+                        },
+                        "newPartner": {
+                          "type": "boolean"
+                        },
+                        "score": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "parts": {
+                          "type": "object",
+                          "properties": {
+                            "rating": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "complaints": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "onTime": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "acceptance": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "rating",
+                            "complaints",
+                            "onTime",
+                            "acceptance"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "riderId",
+                        "distanceMeters",
+                        "etaSeconds",
+                        "comparable",
+                        "newPartner",
+                        "score",
+                        "parts"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "reason",
+                  "radiusMeters",
+                  "candidates"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "riderId",
+          "riderName",
+          "outcome",
+          "offeredBy",
+          "reason",
+          "createdAt",
+          "expiresAt",
+          "respondedAt",
+          "radiusMeters",
+          "distanceMeters",
+          "etaSeconds",
+          "scoring"
+        ],
+        "additionalProperties": false
       },
       "AdminOrderList": {
         "type": "object",
@@ -765,14 +998,30 @@
                     "type": "string",
                     "format": "date-time",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "automatic": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
                   "riderId",
                   "riderName",
-                  "expiresAt"
+                  "expiresAt",
+                  "automatic"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needsRiderSince": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
               },
               {
                 "type": "null"
@@ -815,7 +1064,8 @@
           "updatedAt",
           "store",
           "rider",
-          "pendingOffer"
+          "pendingOffer",
+          "needsRiderSince"
         ],
         "additionalProperties": false
       },
@@ -911,6 +1161,21 @@
                 "type": "null"
               }
             ]
+          },
+          "approval": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "DOCUMENTS_SUBMITTED",
+              "TRAINING",
+              "APPROVED",
+              "REJECTED",
+              "SUSPENDED",
+              "DEACTIVATED"
+            ]
+          },
+          "documentsExpired": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -921,7 +1186,9 @@
           "location",
           "locationAt",
           "stale",
-          "activeOrder"
+          "activeOrder",
+          "approval",
+          "documentsExpired"
         ],
         "additionalProperties": false
       },
@@ -1079,6 +1346,66 @@
           "rows",
           "reason"
         ]
+      },
+      "CallInput": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string",
+            "enum": [
+              "PICKUP",
+              "DROPOFF",
+              "CUSTOMER",
+              "RIDER"
+            ]
+          },
+          "as": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "MERCHANT",
+              "RIDER",
+              "SUPPORT"
+            ]
+          }
+        },
+        "required": [
+          "to",
+          "as"
+        ]
+      },
+      "CallResult": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "MASKED"
+            ]
+          },
+          "dial": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "dial",
+          "expiresAt"
+        ],
+        "additionalProperties": false
       },
       "ChangeAnswerInput": {
         "type": "object",
@@ -1425,6 +1752,82 @@
         ],
         "additionalProperties": false
       },
+      "JobStop": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/LatLng"
+          },
+          "landmark": {
+            "type": "string"
+          },
+          "quartier": {
+            "type": "string"
+          },
+          "details": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "zoneName": {
+            "$ref": "#/components/schemas/I18nName"
+          },
+          "approximate": {
+            "type": "boolean"
+          },
+          "area": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "MultiPolygon"
+                  },
+                  "coordinates": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "coordinates"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "location",
+          "landmark",
+          "quartier",
+          "details",
+          "name",
+          "zoneName",
+          "approximate",
+          "area"
+        ],
+        "additionalProperties": false
+      },
       "LatLng": {
         "type": "object",
         "properties": {
@@ -1442,6 +1845,43 @@
         "required": [
           "lat",
           "lng"
+        ]
+      },
+      "LiveLocationInput": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "accuracyMeters": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "lat",
+          "lng",
+          "at"
         ]
       },
       "MatrixImportBody": {
@@ -1802,6 +2242,117 @@
         "required": [
           "amountMinor",
           "currency"
+        ],
+        "additionalProperties": false
+      },
+      "OfferPreview": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "GROCERY",
+              "SHOP",
+              "PHARMACY",
+              "PARCEL"
+            ]
+          },
+          "storeName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pickupArea": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dropoffArea": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distanceToPickupMeters": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "etaToPickupSeconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tripDistanceMeters": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "earnings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "itemCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "ageCheckRequired": {
+            "type": "boolean"
+          },
+          "amountToCollect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "storeName",
+          "pickupArea",
+          "dropoffArea",
+          "distanceToPickupMeters",
+          "etaToPickupSeconds",
+          "tripDistanceMeters",
+          "earnings",
+          "itemCount",
+          "ageCheckRequired",
+          "amountToCollect"
         ],
         "additionalProperties": false
       },
@@ -3875,6 +4426,29 @@
           "reason"
         ]
       },
+      "RiderApprovalInput": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "SUSPENDED",
+              "DEACTIVATED",
+              "REJECTED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "status",
+          "reason"
+        ]
+      },
       "RiderAvailabilityInput": {
         "type": "object",
         "properties": {
@@ -3937,7 +4511,7 @@
           "pickup": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AddressSnapshot"
+                "$ref": "#/components/schemas/JobStop"
               },
               {
                 "type": "null"
@@ -3947,12 +4521,108 @@
           "dropoff": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/AddressSnapshot"
+                "$ref": "#/components/schemas/JobStop"
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "customerLive": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "$ref": "#/components/schemas/LatLng"
+                  },
+                  "accuracyMeters": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "locationAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "location",
+                  "accuracyMeters",
+                  "locationAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "route": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "distanceMeters": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "durationSeconds": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "fallback": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "distanceMeters",
+                  "durationSeconds",
+                  "fallback"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arrivedAtPickupAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arrivedAtDropoffAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canCall": {
+            "type": "boolean"
           },
           "items": {
             "type": "array",
@@ -4026,6 +4696,11 @@
           "version",
           "pickup",
           "dropoff",
+          "customerLive",
+          "route",
+          "arrivedAtPickupAt",
+          "arrivedAtDropoffAt",
+          "canCall",
           "items",
           "amountToCollect",
           "estimatedReadyAt",
@@ -4105,15 +4780,15 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
-          "job": {
-            "$ref": "#/components/schemas/RiderJob"
+          "preview": {
+            "$ref": "#/components/schemas/OfferPreview"
           }
         },
         "required": [
           "id",
           "orderId",
           "expiresAt",
-          "job"
+          "preview"
         ],
         "additionalProperties": false
       },
@@ -4154,6 +4829,32 @@
           "stale": {
             "type": "boolean"
           },
+          "approval": {
+            "type": "string",
+            "enum": [
+              "APPLIED",
+              "DOCUMENTS_SUBMITTED",
+              "TRAINING",
+              "APPROVED",
+              "REJECTED",
+              "SUSPENDED",
+              "DEACTIVATED"
+            ]
+          },
+          "blockedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "RIDER_NOT_APPROVED",
+                  "RIDER_DOCUMENTS_EXPIRED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "activeJob": {
             "anyOf": [
               {
@@ -4176,6 +4877,8 @@
           "cityId",
           "locationAt",
           "stale",
+          "approval",
+          "blockedBy",
           "activeJob",
           "offers"
         ],
@@ -5827,6 +6530,16 @@
                       "null"
                     ]
                   },
+                  "location": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/LatLng"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "locationAt": {
                     "anyOf": [
                       {
@@ -5845,6 +6558,7 @@
                 },
                 "required": [
                   "firstName",
+                  "location",
                   "locationAt",
                   "stale"
                 ],
@@ -5854,6 +6568,21 @@
                 "type": "null"
               }
             ]
+          },
+          "arrivedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sharingLocation": {
+            "type": "boolean"
           },
           "events": {
             "type": "array",
@@ -5869,6 +6598,8 @@
           "assignmentStatus",
           "estimatedReadyAt",
           "rider",
+          "arrivedAt",
+          "sharingLocation",
           "events"
         ],
         "additionalProperties": false
@@ -10681,7 +11412,7 @@
     "/v1/orders/{id}/tracking": {
       "get": {
         "operationId": "getOrdersByIdTracking",
-        "summary": "Status history and the rider's last position time (§12.1)",
+        "summary": "Status history, the rider's position with its time, arrival and location sharing (§12.1, §16.23)",
         "tags": [
           "orders"
         ],
@@ -10702,6 +11433,149 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Tracking"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error with a stable code (translated with errors.<code>)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{id}/call": {
+      "post": {
+        "operationId": "postOrdersByIdCall",
+        "summary": "A number to call about this order: active orders only (plus grace), logged (§16.6)",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error with a stable code (translated with errors.<code>)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{id}/live-location": {
+      "put": {
+        "operationId": "putOrdersByIdLiveLocation",
+        "summary": "Customer: share my live position with the rider for this delivery (§16.23)",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLocationInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error with a stable code (translated with errors.<code>)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteOrdersByIdLiveLocation",
+        "summary": "Customer: stop sharing my position",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }
@@ -11782,6 +12656,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error with a stable code (translated with errors.<code>)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/orders/{id}/offers": {
+      "get": {
+        "operationId": "getAdminOrdersByIdOffers",
+        "summary": "Every offer of an order with the dispatcher's reasoning (§16.18)",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminOffer"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error with a stable code (translated with errors.<code>)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/riders/{id}/approval": {
+      "put": {
+        "operationId": "putAdminRidersByIdApproval",
+        "summary": "Approve, suspend, deactivate or reject a rider, with a reason (§16.5)",
+        "tags": [
+          "admin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RiderApprovalInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
                 }
               }
             }

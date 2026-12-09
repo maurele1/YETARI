@@ -29,6 +29,7 @@ const NOTICES: Record<string, Notice[]> = {
   'FULFILMENT:FAILED': [{ audience: 'customer', title: 'notify.order.failed.title', body: 'notify.order.failed.body' }],
   CHANGE_REQUEST: [{ audience: 'customer', title: 'notify.order.missingItem.title', body: 'notify.order.missingItem.body' }],
   'ASSIGNMENT:RELEASED': [{ audience: 'rider', title: 'notify.rider.released.title', body: 'notify.rider.released.body' }],
+  'ARRIVED:DROPOFF': [{ audience: 'customer', title: 'notify.order.riderArrived.title', body: 'notify.order.riderArrived.body' }],
 };
 
 /**

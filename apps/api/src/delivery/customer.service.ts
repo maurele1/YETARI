@@ -1,15 +1,20 @@
-import { Injectable } from '@nestjs/common';
-import { forbidden, notFound } from '../common/errors';
+import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import type { Order } from '../generated/prisma/client';
 import { CatalogueService } from '../catalogue/catalogue.service';
 import { customerProductWhere, orderableVariantWhere, productInclude, ProductsService } from '../catalogue/products.service';
 import { OrdersService } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RulesService } from '../rules/rules.service';
+import { GeoRepository } from '../geo/geo.repository';
+import { LiveGateway } from '../live/live.gateway';
+import { OrderEvents } from '../orders/order-events';
+import { TERMINAL_FULFILMENT } from '../orders/state/transitions';
 import { DispatchService } from './dispatch.service';
 
 const SEARCH_LIMIT = 30; // not-a-rule: results per search
 const FAVOURITES_LIMIT = 100; // not-a-rule: favourites shown
+const CLOCK_SKEW_MS = 60_000; // not-a-rule: tolerated phone clock drift for position timestamps
 
 /**
  * Customer conveniences (§16.9): search across stores and items
@@ -17,7 +22,9 @@ const FAVOURITES_LIMIT = 100; // not-a-rule: favourites shown
  * and order tracking with the rider's last position time (§12.1).
  */
 @Injectable()
-export class CustomerService {
+export class CustomerService implements OnModuleInit, OnModuleDestroy {
+  private off: Array<() => void> = [];
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly catalogue: CatalogueService,
@@ -25,7 +32,46 @@ export class CustomerService {
     private readonly orders: OrdersService,
     private readonly dispatch: DispatchService,
     private readonly rules: RulesService,
+    private readonly geo: GeoRepository,
+    private readonly live: LiveGateway,
+    private readonly events: OrderEvents,
   ) {}
+
+  onModuleInit() {
+    // Live location sharing stops by itself when the job ends (§16.23).
+    this.off = [
+      this.events.onChanged(async (e) => {
+        if (TERMINAL_FULFILMENT.some((s) => e.change === `FULFILMENT:${s}`)) await this.prisma.customerLiveLocation.updateMany({ where: { orderId: e.orderId, stoppedAt: null }, data: { stoppedAt: new Date() } });
+      }),
+    ];
+  }
+
+  onModuleDestroy() {
+    for (const f of this.off) f();
+  }
+
+  /**
+   * "Venez me trouver où je suis" (§16.23): the customer shares their position
+   * with the rider for this one delivery; the rider hears about each new fix.
+   */
+  async shareLocation(userId: string, orderId: string, p: { lat: number; lng: number; accuracyMeters?: number | null; at: string }) {
+    const o = await this.orders.get(orderId);
+    if (o.customerId !== userId) throw forbidden('FORBIDDEN');
+    if (o.fulfilmentMethod !== 'DELIVERY' || TERMINAL_FULFILMENT.includes(o.fulfilmentStatus) || o.fulfilmentStatus === 'CREATED') throw conflict('LIVE_LOCATION_NOT_AVAILABLE');
+    const at = new Date(p.at);
+    if (at.getTime() > Date.now() + CLOCK_SKEW_MS) throw badRequest('LOCATION_IN_FUTURE');
+    await this.geo.setCustomerLiveLocation(o.id, userId, { lat: p.lat, lng: p.lng }, p.accuracyMeters ?? null, at);
+    if (o.assignedRiderId) this.live.emit(`user:${o.assignedRiderId}`, 'job.location', { orderId: o.id, location: { lat: p.lat, lng: p.lng }, locationAt: at.toISOString() });
+    return { sharing: true };
+  }
+
+  async stopSharing(userId: string, orderId: string) {
+    const o = await this.orders.get(orderId);
+    if (o.customerId !== userId) throw forbidden('FORBIDDEN');
+    await this.prisma.customerLiveLocation.updateMany({ where: { orderId, stoppedAt: null }, data: { stoppedAt: new Date() } });
+    if (o.assignedRiderId) this.live.emit(`user:${o.assignedRiderId}`, 'job.location', { orderId: o.id, location: null, locationAt: null });
+    return { sharing: false };
+  }
 
   /** What a sender may declare and must not send (§16.44), from the Rules center. */
   async parcelOptions(countryCode: string) {
@@ -120,15 +166,19 @@ export class CustomerService {
 
   async tracking(o: Order) {
     const events = await this.orders.events(o.id);
-    let rider: { firstName: string | null; locationAt: string | null; stale: boolean } | null = null;
+    let rider: { firstName: string | null; location: { lat: number; lng: number } | null; locationAt: string | null; stale: boolean } | null = null;
+    const active = !TERMINAL_FULFILMENT.includes(o.fulfilmentStatus);
     if (o.assignedRiderId) {
       const [user, presence] = await Promise.all([
         this.prisma.user.findUnique({ where: { id: o.assignedRiderId }, select: { displayName: true } }),
         this.prisma.riderPresence.findUnique({ where: { userId: o.assignedRiderId } }),
       ]);
       const freshness = await this.dispatch.locationFreshness(o.cityId);
-      rider = { firstName: user?.displayName?.split(/\s+/)[0] ?? null, locationAt: presence?.locationAt?.toISOString() ?? null, stale: this.dispatch.isStale(presence?.locationAt ?? null, freshness) };
+      // The position itself only while the rider holds the job (§16.23); always with its time.
+      const location = active && o.assignmentStatus === 'ASSIGNED' ? ((await this.geo.riderLocations([o.assignedRiderId])).get(o.assignedRiderId) ?? null) : null;
+      rider = { firstName: user?.displayName?.split(/\s+/)[0] ?? null, location, locationAt: presence?.locationAt?.toISOString() ?? null, stale: this.dispatch.isStale(presence?.locationAt ?? null, freshness) };
     }
+    const sharing = active ? (await this.geo.customerLiveLocation(o.id)) !== null : false;
     return {
       orderId: o.id,
       version: o.version,
@@ -136,6 +186,8 @@ export class CustomerService {
       assignmentStatus: o.assignmentStatus,
       estimatedReadyAt: o.estimatedReadyAt?.toISOString() ?? null,
       rider,
+      arrivedAt: o.arrivedAtDropoffAt?.toISOString() ?? null,
+      sharingLocation: sharing,
       events: events.map((e) => ({ id: e.id, machine: e.machine, actorType: e.actorType, fromState: e.fromState, toState: e.toState, reason: e.reason, createdAt: e.createdAt.toISOString() })),
     };
   }

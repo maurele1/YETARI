@@ -21,7 +21,10 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "YETARI Rider utilise votre position pendant que vous êtes en ligne, pour vous proposer des livraisons proches et informer le client."
+          "locationWhenInUsePermission": "YETARI Rider utilise votre position pendant que vous êtes en ligne, pour vous proposer des livraisons proches et informer le client.",
+          "locationAlwaysAndWhenInUsePermission": "YETARI Rider continue d’utiliser votre position quand l’écran est éteint, seulement pendant que vous êtes en ligne, pour les livraisons en cours.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [

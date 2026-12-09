@@ -60,10 +60,33 @@ export class AdminDeliveryService {
         rider: o.assignedRiderId
           ? { id: o.assignedRiderId, name: name.get(o.assignedRiderId) ?? null, locationAt: r?.locationAt?.toISOString() ?? null, stale: this.dispatch.isStale(r?.locationAt ?? null, freshness) }
           : null,
-        pendingOffer: offer && o.assignmentStatus === 'OFFERED' ? { riderId: offer.riderId, riderName: name.get(offer.riderId) ?? null, expiresAt: offer.expiresAt.toISOString() } : null,
+        pendingOffer: offer && o.assignmentStatus === 'OFFERED' ? { riderId: offer.riderId, riderName: name.get(offer.riderId) ?? null, expiresAt: offer.expiresAt.toISOString(), automatic: offer.offeredBy === null } : null,
+        needsRiderSince: o.assignmentStatus !== 'ASSIGNED' ? (o.dispatchEscalatedAt?.toISOString() ?? null) : null,
       };
     });
     return { items, nextCursor: rows.length > take ? (page[page.length - 1]?.id ?? null) : null };
+  }
+
+  /** Every offer of an order, newest first, with the dispatcher's reasoning (§16.18). */
+  async offers(orderId: string) {
+    const rows = await this.prisma.dispatchOffer.findMany({ where: { orderId }, orderBy: { createdAt: 'desc' } });
+    const users = await this.prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.riderId))] } }, select: { id: true, displayName: true } });
+    const name = new Map(users.map((u) => [u.id, u.displayName]));
+    return rows.map((r) => ({
+      id: r.id,
+      riderId: r.riderId,
+      riderName: name.get(r.riderId) ?? null,
+      outcome: r.outcome,
+      offeredBy: r.offeredBy,
+      reason: r.reason,
+      createdAt: r.createdAt.toISOString(),
+      expiresAt: r.expiresAt.toISOString(),
+      respondedAt: r.respondedAt?.toISOString() ?? null,
+      radiusMeters: r.radiusMeters,
+      distanceMeters: r.distanceMeters,
+      etaSeconds: r.etaSeconds,
+      scoring: r.scoring ? (({ rules: _rules, ...rest }) => rest)(r.scoring as Record<string, unknown>) : null,
+    }));
   }
 
   async riders(cityId: string, showPhones: boolean) {
@@ -73,15 +96,19 @@ export class AdminDeliveryService {
       take: RIDERS_LIMIT,
     });
     const ids = members.map((m) => m.userId);
-    const [presences, locations, jobs] = await Promise.all([
+    const [presences, locations, jobs, profiles, expired] = await Promise.all([
       this.prisma.riderPresence.findMany({ where: { userId: { in: ids } } }),
       this.geo.riderLocations(ids),
       this.prisma.order.findMany({
         where: { assignedRiderId: { in: ids }, assignmentStatus: 'ASSIGNED', fulfilmentStatus: { notIn: [...TERMINAL_FULFILMENT] } },
         select: { id: true, number: true, fulfilmentStatus: true, assignedRiderId: true },
       }),
+      this.prisma.riderProfile.findMany({ where: { userId: { in: ids } }, select: { userId: true, status: true } }),
+      this.prisma.riderDocument.findMany({ where: { userId: { in: ids }, expiresAt: { lte: new Date() } }, select: { userId: true } }),
     ]);
     const presence = new Map(presences.map((p) => [p.userId, p]));
+    const approval = new Map(profiles.map((p) => [p.userId, p.status]));
+    const blocked = new Set(expired.map((d) => d.userId));
     const freshness = await this.dispatch.locationFreshness(cityId);
     return members
       .map((m) => {
@@ -96,6 +123,8 @@ export class AdminDeliveryService {
           locationAt: p?.locationAt?.toISOString() ?? null,
           stale: this.dispatch.isStale(p?.locationAt ?? null, freshness),
           activeOrder: job ? { id: job.id, number: job.number, fulfilmentStatus: job.fulfilmentStatus } : null,
+          approval: approval.get(m.userId) ?? 'APPLIED',
+          documentsExpired: blocked.has(m.userId),
         };
       })
       .sort((a, b) => (a.availability === b.availability ? (a.name ?? '').localeCompare(b.name ?? '') : a.availability === 'ONLINE' ? -1 : 1));

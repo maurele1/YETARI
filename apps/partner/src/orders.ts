@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createLiveClient, type Schemas } from '@yetari/api-client';
 import type { DraftStorage } from '@yetari/ui/native';
@@ -19,6 +20,11 @@ export const orders = {
   missing: (orderId: string, orderItemId: string, substitute: { variantId: string; quantity: number } | null, note?: string) =>
     auth.request<Schemas['ChangeRequest']>('POST', `/v1/orders/${orderId}/missing-items`, { orderItemId, substitute, note: note || null }),
   handover: (orderId: string, code: string) => auth.request<Schemas['HandoverResult']>('POST', `/v1/orders/${orderId}/handover`, { code, as: 'MERCHANT' }),
+  /** The number comes from the server while the order is active; each request is logged (§16.6). */
+  call: async (orderId: string, to: 'CUSTOMER' | 'RIDER') => {
+    const r = await auth.request<Schemas['CallResult']>('POST', `/v1/orders/${orderId}/call`, { to, as: 'MERCHANT' });
+    await Linking.openURL(`tel:${r.dial.replace(/[^\d+]/g, '')}`);
+  },
   ageCheck: (orderId: string, result: 'PASSED' | 'REFUSED') => auth.request<Order>('POST', `/v1/orders/${orderId}/age-check`, { result, as: 'MERCHANT' }),
 };
 

@@ -94,7 +94,7 @@ export class OrdersController {
   async get(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string) {
     const o = await this.orders.get(id);
     if (!this.orders.canView(p, o)) throw forbidden('FORBIDDEN');
-    return presentOrder(o);
+    return presentOrder(o, { contacts: o.customerId === p.userId });
   }
 
   @Get(':id/events')
@@ -138,7 +138,7 @@ export class OrdersController {
     const o = await this.orders.get(id);
     this.orders.actorFor(p, o, 'CUSTOMER');
     await this.changes.answer(o, crId, parse(ChangeAnswerInput, body).choice, p.userId);
-    return presentOrder(await this.orders.get(id));
+    return presentOrder(await this.orders.get(id), { contacts: true });
   }
 
   @Post(':id/age-check')
@@ -163,7 +163,7 @@ export class AdminOrdersController {
     const city = await this.prisma.city.findUniqueOrThrow({ where: { id: cityId }, select: { countryCode: true } });
     assertCan(p, 'orders.VIEW', { countryCode: city.countryCode, cityId });
     const rows = await this.prisma.order.findMany({ where: { cityId }, include: orderInclude, orderBy: { createdAt: 'desc' }, take: 100 }); // not-a-rule: admin page size
-    return rows.map(presentOrder);
+    return rows.map((o) => presentOrder(o));
   }
 
   @Get(':id')

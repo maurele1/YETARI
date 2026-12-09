@@ -21,7 +21,18 @@ export const orderInclude = { items: { orderBy: { position: 'asc' } }, changeReq
 
 const money = (amountMinor: bigint, currency: string) => ({ amountMinor: amountMinor.toString(), currency });
 
-export function presentOrder(o: OrderWithItems) {
+/** An address snapshot without its phone number (§16.6: numbers come one at a time from the call endpoint). */
+function withoutPhone(j: unknown): Record<string, unknown> | null {
+  if (!j) return null;
+  return { ...(j as Record<string, unknown>), contactPhone: null };
+}
+
+/**
+ * The order as the API returns it. Phone numbers in the addresses are shown
+ * only to the customer who placed it (`contacts: true`); merchants, riders and
+ * staff get them through the call endpoint, active orders only, logged (§16.6).
+ */
+export function presentOrder(o: OrderWithItems, opts: { contacts?: boolean } = {}) {
   return {
     id: o.id,
     number: o.number,
@@ -50,8 +61,8 @@ export function presentOrder(o: OrderWithItems) {
         ageRestricted: i.ageRestricted,
       }),
     ),
-    pickup: (o.pickupSnapshot as Record<string, unknown> | null) ?? null,
-    dropoff: (o.dropoffSnapshot as Record<string, unknown> | null) ?? null,
+    pickup: opts.contacts ? ((o.pickupSnapshot as Record<string, unknown> | null) ?? null) : withoutPhone(o.pickupSnapshot),
+    dropoff: opts.contacts ? ((o.dropoffSnapshot as Record<string, unknown> | null) ?? null) : withoutPhone(o.dropoffSnapshot),
     lines: presentLines(o.lines),
     subtotal: money(o.subtotalMinor, o.currency),
     tip: money(o.tipMinor, o.currency),
@@ -167,7 +178,7 @@ export class OrdersService {
         if (order.paymentMethod === 'CASH') placed = await this.state.transition(order.id, { machine: 'FULFILMENT', to: 'PLACED', actor: { type: 'SYSTEM', id: null }, reason: 'PAY_ON_SITE' }, tx);
         const full = await tx.order.findUniqueOrThrow({ where: { id: placed.id }, include: orderInclude });
         created = full;
-        return { status: CREATED, body: presentOrder(full) };
+        return { status: CREATED, body: presentOrder(full, { contacts: true }) };
       });
       const o = created as Order | null;
       if (o) this.state.announce(o, `FULFILMENT:${o.fulfilmentStatus}`);
@@ -194,7 +205,7 @@ export class OrdersService {
       ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
     });
     const page = rows.slice(0, take);
-    return { items: page.map(presentOrder), nextCursor: rows.length > take ? (page[page.length - 1]?.id ?? null) : null };
+    return { items: page.map((o) => presentOrder(o, { contacts: true })), nextCursor: rows.length > take ? (page[page.length - 1]?.id ?? null) : null };
   }
 
   async listForStore(storeId: string, q: { cursor?: string; limit?: number }) {
@@ -207,7 +218,7 @@ export class OrdersService {
       ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
     });
     const page = rows.slice(0, take);
-    return { items: page.map(presentOrder), nextCursor: rows.length > take ? (page[page.length - 1]?.id ?? null) : null };
+    return { items: page.map((o) => presentOrder(o)), nextCursor: rows.length > take ? (page[page.length - 1]?.id ?? null) : null };
   }
 
   events(orderId: string) {
@@ -235,8 +246,8 @@ export class OrdersService {
         case 'PHARMACIST':
           return o.storeId !== null && (hasMembership(p, 'PHARMACIST', 'STORE', o.storeId) || (o.merchantId !== null && hasMembership(p, 'PHARMACIST', 'MERCHANT', o.merchantId)));
         case 'RIDER':
-          // Offer targeting arrives with dispatch (step 1.7); until then any active rider may accept an offered job.
-          return hasMembership(p, 'RIDER');
+          // The assigned rider, or a rider answering an offer (the accept itself checks the offer is theirs, §9).
+          return hasMembership(p, 'RIDER') && (o.assignedRiderId === p.userId || o.assignmentStatus === 'OFFERED');
         case 'SUPPORT':
           return can(p, 'orders.EDIT', { countryCode: o.countryCode, cityId: o.cityId });
       }

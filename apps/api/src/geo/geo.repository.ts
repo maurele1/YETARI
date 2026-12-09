@@ -235,5 +235,68 @@ export class GeoRepository {
       )::float8 AS "d"`;
     return rows[0]?.d ?? Number.NaN;
   }
-}
 
+  /**
+   * Riders who may receive an automatic offer for an order (§9, §16.5, §16.28 first filters), nearest first:
+   * an active RIDER membership in the city, APPROVED, no expired document, ONLINE, a position fresher than
+   * `freshnessSeconds` within `radiusMeters` of the pickup (ST_DWithin), no active job, no other pending
+   * offer, and not already offered this order.
+   */
+  async dispatchCandidates(
+    q: { cityId: string; orderId: string; pickup: LatLng; radiusMeters: number; freshnessSeconds: number; limit: number },
+    db: Db = this.prisma,
+  ): Promise<Array<{ riderId: string; distanceMeters: number }>> {
+    assertLatLng(q.pickup);
+    return db.$queryRaw<Array<{ riderId: string; distanceMeters: number }>>`
+      WITH pickup AS (SELECT ST_SetSRID(ST_MakePoint(${q.pickup.lng}, ${q.pickup.lat}), 4326)::geography AS g)
+      SELECT p."userId" AS "riderId", ST_Distance(p."location", pickup.g)::float8 AS "distanceMeters"
+      FROM "RiderPresence" p
+      CROSS JOIN pickup
+      JOIN "RiderProfile" rp ON rp."userId" = p."userId" AND rp."status" = 'APPROVED'
+      WHERE p."availability" = 'ONLINE'
+        AND p."location" IS NOT NULL
+        AND p."locationAt" > now() - make_interval(secs => ${q.freshnessSeconds})
+        AND ST_DWithin(p."location", pickup.g, ${q.radiusMeters})
+        AND EXISTS (SELECT 1 FROM "Membership" m WHERE m."userId" = p."userId" AND m."role" = 'RIDER' AND m."status" = 'ACTIVE' AND m."scopeType" = 'CITY' AND m."scopeId" = ${q.cityId})
+        AND NOT EXISTS (SELECT 1 FROM "RiderDocument" d WHERE d."userId" = p."userId" AND d."expiresAt" IS NOT NULL AND d."expiresAt" <= now())
+        AND NOT EXISTS (SELECT 1 FROM "Order" o WHERE o."assignedRiderId" = p."userId" AND o."assignmentStatus" = 'ASSIGNED' AND o."fulfilmentStatus" NOT IN ('DELIVERED', 'COLLECTED', 'CANCELLED', 'FAILED'))
+        AND NOT EXISTS (SELECT 1 FROM "DispatchOffer" f WHERE f."riderId" = p."userId" AND f."outcome" = 'PENDING' AND f."expiresAt" > now())
+        AND NOT EXISTS (SELECT 1 FROM "DispatchOffer" f WHERE f."riderId" = p."userId" AND f."orderId" = ${q.orderId}::uuid)
+      ORDER BY "distanceMeters" ASC
+      LIMIT ${q.limit}`;
+  }
+
+  /** The customer's shared live position for one job (§16.23); an older fix never overwrites a newer one. */
+  async setCustomerLiveLocation(orderId: string, userId: string, p: LatLng, accuracyMeters: number | null, at: Date, db: Db = this.prisma): Promise<void> {
+    assertLatLng(p);
+    await db.$executeRaw`
+      INSERT INTO "CustomerLiveLocation" ("orderId", "userId", "location", "accuracyMeters", "locationAt", "stoppedAt", "updatedAt")
+      VALUES (${orderId}::uuid, ${userId}::uuid, ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326)::geography, ${accuracyMeters}, ${at}, NULL, now())
+      ON CONFLICT ("orderId") DO UPDATE
+      SET "location" = EXCLUDED."location", "accuracyMeters" = EXCLUDED."accuracyMeters", "locationAt" = EXCLUDED."locationAt", "stoppedAt" = NULL, "updatedAt" = now()
+      WHERE "CustomerLiveLocation"."locationAt" IS NULL OR "CustomerLiveLocation"."locationAt" < EXCLUDED."locationAt" OR "CustomerLiveLocation"."stoppedAt" IS NOT NULL`;
+  }
+
+  async customerLiveLocation(orderId: string, db: Db = this.prisma): Promise<{ location: LatLng; accuracyMeters: number | null; locationAt: Date } | null> {
+    const rows = await db.$queryRaw<Array<{ lat: number; lng: number; accuracyMeters: number | null; locationAt: Date }>>`
+      SELECT ST_Y("location"::geometry) AS "lat", ST_X("location"::geometry) AS "lng", "accuracyMeters", "locationAt"
+      FROM "CustomerLiveLocation" WHERE "orderId" = ${orderId}::uuid AND "stoppedAt" IS NULL AND "location" IS NOT NULL`;
+    const r = rows[0];
+    return r ? { location: { lat: r.lat, lng: r.lng }, accuracyMeters: r.accuracyMeters, locationAt: r.locationAt } : null;
+  }
+
+  /** Whether a point lies in a zone (ST_Covers), for the arrival geofence when only a zone was given (§16.23). */
+  async zoneCovers(zoneId: string, p: LatLng, db: Db = this.prisma): Promise<boolean> {
+    assertLatLng(p);
+    const rows = await db.$queryRaw<Array<{ inside: boolean }>>`
+      SELECT ST_Covers("area", ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326)::geography) AS "inside" FROM "Zone" WHERE "id" = ${zoneId}::uuid`;
+    return rows[0]?.inside ?? false;
+  }
+
+  /** A point inside the zone to aim for when only a zone was given (ST_PointOnSurface). */
+  async zoneCentre(zoneId: string, db: Db = this.prisma): Promise<LatLng | null> {
+    const rows = await db.$queryRaw<Array<{ lat: number; lng: number }>>`
+      SELECT ST_Y(c) AS "lat", ST_X(c) AS "lng" FROM (SELECT ST_PointOnSurface("area"::geometry) AS c FROM "Zone" WHERE "id" = ${zoneId}::uuid) s`;
+    return rows[0] ? { lat: rows[0].lat, lng: rows[0].lng } : null;
+  }
+}

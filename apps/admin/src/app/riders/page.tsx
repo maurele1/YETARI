@@ -5,6 +5,8 @@ import { Nav } from '../../components/Nav';
 import { RiderMap } from '../../components/RiderMap';
 import { card, field } from '../../components/partner/styles';
 import { adminApi } from '../../lib/api';
+import { canSee, getMe } from '../../lib/me';
+import { OpsForm } from '../operations/OpsForm';
 import { loadScopeOptions } from '../../lib/scope-data';
 import { getTranslator } from '../i18n';
 import { StatusPill } from '../StatusPill';
@@ -13,13 +15,16 @@ export const dynamic = 'force-dynamic';
 
 const REFRESH_SECONDS = 30; // not-a-rule: screen refresh interval
 const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const DECISIONS = ['APPROVED', 'SUSPENDED', 'DEACTIVATED', 'REJECTED'] as const;
 const CITY_VIEW: [number, number] = [4.05, 9.7]; // not-a-rule: initial map view (Douala) before any rider position
 
-/** Riders of a city (§9, §12.1): availability, last GPS update time (stale shown as stale), current order, on a lazy map. */
+/** Riders of a city (§9, §12.1, §16.5): approval and documents, availability, last GPS update time (stale shown as stale), current order, on a lazy map. */
 export default async function RidersPage({ searchParams }: { searchParams: Promise<{ city?: string; map?: string }> }) {
   const sp = await searchParams;
   const { t, lang } = await getTranslator();
-  const options = await loadScopeOptions();
+  const [options, me] = await Promise.all([loadScopeOptions(), getMe()]);
+  const canEdit = canSee(me, 'riders.EDIT');
+  const labels = { reason: t('admin.ops.reason'), done: t('admin.ops.done') };
   const cities = options.countries.flatMap((c) => c.cities.map((city) => ({ ...city, countryCode: c.code })));
   const city = cities.find((c) => c.id === sp.city) ?? cities[0];
   const riders = city ? await adminApi<Schemas['AdminRider'][]>(`/v1/admin/riders?city=${city.id}`) : null;
@@ -64,6 +69,7 @@ export default async function RidersPage({ searchParams }: { searchParams: Promi
             <thead>
               <tr className="border-border-subtle border-b">
                 <th className="py-2">{t('admin.riders.name')}</th>
+                <th>{t('admin.riders.approval')}</th>
                 <th>{t('admin.riders.availability')}</th>
                 <th>{t('admin.riders.lastGps')}</th>
                 <th>{t('admin.riders.order')}</th>
@@ -75,6 +81,26 @@ export default async function RidersPage({ searchParams }: { searchParams: Promi
                   <td className="py-2">
                     <strong>{r.name ?? r.id.slice(0, 8)}</strong>
                     {r.phone ? <div className="text-text-secondary">{r.phone}</div> : null}
+                  </td>
+                  <td className="py-2">
+                    <div className="flex flex-col gap-1">
+                      <StatusPill kind={r.approval === 'APPROVED' ? 'success' : ['REJECTED', 'SUSPENDED', 'DEACTIVATED'].includes(r.approval) ? 'error' : 'pending'} label={t(`admin.riders.approvalStatus.${r.approval}`)} />
+                      {r.documentsExpired ? <StatusPill kind="error" label={t('admin.riders.documentsExpired')} /> : null}
+                      {canEdit ? (
+                        <OpsForm op="riderApproval" id={r.id} button={t('admin.riders.decide')} labels={labels}>
+                          <select name="status" required aria-label={t('admin.riders.approval')} defaultValue="" className={field}>
+                            <option value="" disabled>
+                              {t('admin.riders.approval')}
+                            </option>
+                            {DECISIONS.filter((d) => d !== r.approval).map((d) => (
+                              <option key={d} value={d}>
+                                {t(`admin.riders.approvalStatus.${d}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </OpsForm>
+                      ) : null}
+                    </div>
                   </td>
                   <td className="py-2">
                     <StatusPill kind={r.availability === 'ONLINE' ? 'success' : 'pending'} label={t(r.availability === 'ONLINE' ? 'rider.online' : 'rider.offline')} />

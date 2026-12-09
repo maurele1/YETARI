@@ -4,6 +4,7 @@ import type { INestApplication } from '@nestjs/common';
 import { AppModule } from '../../../src/app.module';
 import { PrismaService } from '../../../src/prisma/prisma.service';
 import { GeoRepository, type GeoJsonPolygon } from '../../../src/geo/geo.repository';
+import { RulesService } from '../../../src/rules/rules.service';
 
 export async function bootApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -34,7 +35,7 @@ export function square(lng: number, lat: number, halfSideDeg: number): GeoJsonPo
  * Creates an isolated test country (user-assigned ISO code X?) with one city,
  * so tests never change Cameroon or platform-wide values.
  */
-export async function createTestCountry(app: INestApplication, code: string) {
+export async function createTestCountry(app: INestApplication, code: string, opts: { autoDispatch?: boolean } = {}) {
   const prisma = app.get(PrismaService);
   await removeTestCountry(app, code);
   await prisma.country.create({
@@ -64,6 +65,9 @@ export async function createTestCountry(app: INestApplication, code: string) {
     enabled: true,
     area: square(9.7, 4.05, 0.01),
   });
+  // Automatic dispatch (§9) would make offers in the background while a test drives orders by hand;
+  // it stays off unless the test is about it.
+  if (!opts.autoDispatch) await app.get(RulesService).change({ key: 'dispatch.automatic', scopeLevel: 'COUNTRY', scopeId: code, value: false, reason: 'test: dispatch by hand' }, { id: 'test' });
   return { code, cityId: city.id, zoneId: zone.id };
 }
 

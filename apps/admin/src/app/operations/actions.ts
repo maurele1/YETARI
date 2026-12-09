@@ -8,7 +8,7 @@ export interface OpsFormState {
   message?: string;
 }
 
-/** Dispatch tools and merchant decisions (§9, §16.15). The API checks dispatch.EDIT / merchants.* in scope and audits each one. */
+/** Dispatch tools, rider approval and merchant decisions (§9, §16.5, §16.15). The API checks dispatch.EDIT / riders.EDIT / merchants.* in scope and audits each one. */
 export async function opsAction(_prev: OpsFormState, form: FormData): Promise<OpsFormState> {
   const op = String(form.get('op'));
   const id = encodeURIComponent(String(form.get('id') ?? '').trim());
@@ -20,6 +20,9 @@ export async function opsAction(_prev: OpsFormState, form: FormData): Promise<Op
       break;
     case 'release':
       r = await adminApi(`/v1/admin/orders/${id}/release`, { method: 'POST', body: { reason } });
+      break;
+    case 'riderApproval':
+      r = await adminApi(`/v1/admin/riders/${id}/approval`, { method: 'PUT', body: { status: String(form.get('status')), reason } });
       break;
     case 'merchantStatus':
       r = await adminApi(`/v1/admin/merchants/${id}/status`, { method: 'PATCH', body: { status: String(form.get('status')), reason } });

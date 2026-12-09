@@ -266,7 +266,8 @@ describe('Catalogue, quotes and orders', () => {
       expect(assigned.assignmentStatus).toBe('ASSIGNED');
       await move(owner, o.id, { machine: 'FULFILMENT', to: 'PREPARING', as: 'MERCHANT' }).expect(200);
       await move(owner, o.id, { machine: 'FULFILMENT', to: 'READY_FOR_PICKUP', as: 'MERCHANT' }).expect(200);
-      expect((await move(intruder, o.id, { machine: 'FULFILMENT', to: 'PICKED_UP', as: 'RIDER' }).expect(409)).body.guard).toBe('assignedToActor');
+      // Another rider is not this order's rider at all (§10.1): refused before any transition check.
+      expect((await move(intruder, o.id, { machine: 'FULFILMENT', to: 'PICKED_UP', as: 'RIDER' }).expect(403)).body.code).toBe('ACTOR_NOT_ALLOWED');
       // Stale version (resync §12.4).
       expect((await move(rider, o.id, { machine: 'FULFILMENT', to: 'PICKED_UP', as: 'RIDER', version: 1 }).expect(409)).body.code).toBe('VERSION_CONFLICT');
 

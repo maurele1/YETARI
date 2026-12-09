@@ -229,6 +229,9 @@ model User {
   createdAt          DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
   memberships        Membership[]
+  riderProfile       RiderProfile?
+  riderDocuments     RiderDocument[]
+  riderPresence      RiderPresence?
   sessions           Session[]
   devices            TrustedDevice[]
   acceptances        LegalAcceptance[]
@@ -1221,6 +1224,12 @@ model Order {
   estimatedReadyAt            DateTime?          @db.Timestamptz(3)
   /// Bumped by every assignment change; an offer is valid only for the version it was made for (§9).
   assignmentVersion           Int                @default(0)
+  /// Arrival geofence (§16.23): the rider came within the arrival radius of the pickup / drop-off.
+  arrivedAtPickupAt           DateTime?          @db.Timestamptz(3)
+  arrivedAtDropoffAt          DateTime?          @db.Timestamptz(3)
+  /// Automatic dispatch bookkeeping (§9): last search, and when the order went to the manual queue with an alert.
+  dispatchAttemptAt           DateTime?          @db.Timestamptz(3)
+  dispatchEscalatedAt         DateTime?          @db.Timestamptz(3)
   /// Entity version for resync after reconnect (§12.4); bumped on every change.
   version                     Int                @default(1)
   createdAt                   DateTime           @default(now()) @db.Timestamptz(3)
@@ -1318,6 +1327,7 @@ model RiderPresence {
   locationAt     DateTime?                              @db.Timestamptz(3)
   availabilityAt DateTime                               @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime                               @updatedAt @db.Timestamptz(3)
+  user           User                                   @relation(fields: [userId], references: [id])
 
   @@index([cityId, availability])
   @@index([location], type: Gist)
@@ -1343,6 +1353,13 @@ model DispatchOffer {
   reason            String?
   expiresAt         DateTime     @db.Timestamptz(3)
   respondedAt       DateTime?    @db.Timestamptz(3)
+  /// Search radius of the round that produced this offer (automatic dispatch).
+  radiusMeters      Int?
+  /// Straight-line distance and estimated time from the rider to the pickup when offered.
+  distanceMeters    Int?
+  etaSeconds        Int?
+  /// Candidates considered, their scores and why this rider was chosen (§16.18).
+  scoring           Json?
   createdAt         DateTime     @default(now()) @db.Timestamptz(3)
   order             Order        @relation(fields: [orderId], references: [id])
 
@@ -1387,4 +1404,83 @@ model PushDevice {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([userId])
+}
+
+// ───────────────────────── Rider eligibility, live location, contact access (§16.5, §16.6, §16.23) ─────────────────────────
+
+/// Rider approval (§16.5). The onboarding flow (applications, rules, waivers) comes with step 1.9; dispatch already
+/// offers jobs only to APPROVED riders with no expired document.
+enum RiderApproval {
+  APPLIED
+  DOCUMENTS_SUBMITTED
+  TRAINING
+  APPROVED
+  REJECTED
+  SUSPENDED
+  DEACTIVATED
+}
+
+model RiderProfile {
+  userId          String        @id @db.Uuid
+  status          RiderApproval @default(APPLIED)
+  /// Always given when the status changes (§16.5).
+  statusReason    String?
+  statusChangedBy String?       @db.Uuid
+  statusChangedAt DateTime?     @db.Timestamptz(3)
+  /// Vehicle type for capacity rules (§16.28, step 1.7b).
+  vehicleType     String        @default("MOTO")
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  user            User          @relation(fields: [userId], references: [id])
+
+  @@index([status])
+}
+
+/// A rider document with its expiry (§16.5). Files and review arrive with step 1.9; an expired document blocks dispatch.
+model RiderDocument {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  kind      String
+  expiresAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+/// The customer's live position, shared for the length of one job (§16.23 "venez me trouver où je suis").
+model CustomerLiveLocation {
+  orderId        String                                 @id @db.Uuid
+  userId         String                                 @db.Uuid
+  /// geography(Point, 4326), written by GeoRepository.
+  location       Unsupported("geography(Point, 4326)")?
+  accuracyMeters Int?
+  locationAt     DateTime?                              @db.Timestamptz(3)
+  /// Turned off by the customer, or ended with the job.
+  stoppedAt      DateTime?                              @db.Timestamptz(3)
+  createdAt      DateTime                               @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                               @updatedAt @db.Timestamptz(3)
+}
+
+enum ContactAccessKind {
+  PHONE
+  LOCATION
+}
+
+/// Who saw or called whose phone number or exact location, for which order (§16.6, §16.23 "access is logged").
+model ContactAccessLog {
+  id        String            @id @default(uuid()) @db.Uuid
+  orderId   String            @db.Uuid
+  viewerId  String            @db.Uuid
+  /// CUSTOMER, MERCHANT, RIDER or SUPPORT.
+  viewerAs  String
+  kind      ContactAccessKind
+  /// Whose contact: CUSTOMER, RECIPIENT, SENDER, STORE or RIDER.
+  target    String
+  /// DIRECT (plain dial) or MASKED (number masking by a call provider), or VIEW for locations.
+  method    String
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+
+  @@index([orderId, createdAt])
+  @@index([viewerId, createdAt])
 }

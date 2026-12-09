@@ -3,12 +3,13 @@ import type { Request, Response } from 'express';
 import { CurrentPrincipal, Public, RequirePermission } from '../auth/decorators';
 import { assertCan, can, hasMembership, type Principal } from '../auth/principal';
 import { badRequest, forbidden, parse } from '../common/errors';
-import { AdminOrderQuery, DispatchInput, ParcelOptionsQuery, FailInput, HandoverInput, PushDeviceInput, ReleaseInput, RiderAvailabilityInput, RiderLocationsInput, SearchQuery } from '../contracts/delivery-schemas';
+import { AdminOrderQuery, CallInput, DispatchInput, ParcelOptionsQuery, FailInput, HandoverInput, LiveLocationInput, PushDeviceInput, ReleaseInput, RiderApprovalInput, RiderAvailabilityInput, RiderLocationsInput, SearchQuery } from '../contracts/delivery-schemas';
 import { readRaw } from '../media/media.controller';
 import { OrdersService, presentOrder } from '../orders/orders.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { z } from 'zod';
 import { AdminDeliveryService } from './admin-delivery.service';
+import { ContactService } from './contact.service';
 import { CustomerService } from './customer.service';
 import { DispatchService } from './dispatch.service';
 import { NotificationsService } from './notifications.service';
@@ -106,7 +107,27 @@ export class OrderDeliveryController {
     private readonly customers: CustomerService,
     private readonly riders: RiderService,
     private readonly proofs: ProofPhotoService,
+    private readonly contacts: ContactService,
   ) {}
+
+  /** A number to call about this order, active orders only (plus grace), logged (§16.6). */
+  @Post(':id/call')
+  @HttpCode(OK)
+  call(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(CallInput, body);
+    return this.contacts.call(p, id, input.to, input.as);
+  }
+
+  /** The customer shares their live position with the rider for this delivery (§16.23). */
+  @Put(':id/live-location')
+  shareLocation(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    return this.customers.shareLocation(p.userId, id, parse(LiveLocationInput, body));
+  }
+
+  @Delete(':id/live-location')
+  stopSharing(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string) {
+    return this.customers.stopSharing(p.userId, id);
+  }
 
   /** The customer's own code; rider and merchant APIs never return it. */
   @Get(':id/handover-code')
@@ -235,6 +256,24 @@ export class AdminDeliveryController {
     const input = parse(DispatchInput, body);
     await this.dispatch.offerByHand(p, id, input.riderId, input.reason);
     return (await this.admin.orders({ city: (await this.orders.get(id)).cityId, view: 'all', ids: [id] })).items[0];
+  }
+
+  /** Every offer of an order with the dispatcher's reasoning (§16.18 audits and disputes). */
+  @Get('orders/:id/offers')
+  @RequirePermission('dispatch.VIEW')
+  async offers(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string) {
+    const o = await this.orders.get(id);
+    assertCan(p, 'dispatch.VIEW', { countryCode: o.countryCode, cityId: o.cityId });
+    return this.admin.offers(o.id);
+  }
+
+  /** Approve, suspend, deactivate or reject a rider with a reason (§16.5); full onboarding comes with step 1.9. */
+  @Put('riders/:id/approval')
+  @RequirePermission('riders.EDIT')
+  async approval(@CurrentPrincipal() p: Principal, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    const input = parse(RiderApprovalInput, body);
+    const r = await this.dispatch.setRiderStatus(p, id, input.status, input.reason);
+    return { id: r.userId, approval: r.status, reason: r.statusReason };
   }
 
   @Post('orders/:id/release')

@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, EmptyNotice, ErrorNotice, Screen, StatusBadge, Text, errorText, formatTime, screenStyles, spacing, useAccount, useLive, useResource, useSecondsLeft } from '@yetari/ui/native';
+import { Button, Card, EmptyNotice, ErrorNotice, Screen, StatusBadge, Text, errorText, formatMoney, formatTime, screenStyles, spacing, useAccount, useLive, useResource, useSecondsLeft } from '@yetari/ui/native';
 import { auth } from '../src/account';
-import { name, rider, type RiderOffer } from '../src/rider';
+import { rider, type RiderOffer } from '../src/rider';
 import { useLocationSender } from '../src/useLocationSender';
+
+const km = (m: number, locale: string) => (m / 1000).toLocaleString(locale, { maximumFractionDigits: 1 });
 
 function Offer({ offer, onDone }: { offer: RiderOffer; onDone: (accepted: boolean) => void }) {
   const { t, locale } = useAccount();
   const left = useSecondsLeft(offer.expiresAt);
   const [busy, setBusy] = useState<'accept' | 'reject' | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const j = offer.job;
+  const p = offer.preview;
   const act = async (kind: 'accept' | 'reject') => {
     setBusy(kind);
     try {
@@ -31,11 +33,16 @@ function Offer({ offer, onDone }: { offer: RiderOffer; onDone: (accepted: boolea
         <Text variant="mission">{t('rider.offer.title')}</Text>
         <StatusBadge kind="pending" label={t('rider.offer.left', { seconds: left })} />
       </View>
-      <Text variant="title">{t('rider.offer.from', { place: j.pickup?.storeName ?? j.pickup?.landmark ?? '' })}</Text>
-      <Text tone="secondary">
-        {j.pickup?.quartier} → {j.dropoff?.quartier} ({j.dropoff ? name(j.dropoff.zoneName, locale) : ''})
-      </Text>
-      {j.estimatedReadyAt ? <Text tone="secondary">{t('rider.job.readyAt', { time: formatTime(j.estimatedReadyAt, locale) })}</Text> : null}
+      <Text variant="title">{t('rider.offer.from', { place: p.storeName ?? p.pickupArea ?? '' })}</Text>
+      <Text tone="secondary">{t('rider.offer.route', { from: p.pickupArea ?? '—', to: p.dropoffArea ?? '—' })}</Text>
+      {p.distanceToPickupMeters != null ? (
+        <Text>{t('rider.offer.toPickup', { km: km(p.distanceToPickupMeters, locale), minutes: Math.max(1, Math.round((p.etaToPickupSeconds ?? 0) / 60)) })}</Text>
+      ) : null}
+      {p.tripDistanceMeters != null ? <Text>{t('rider.offer.trip', { km: km(p.tripDistanceMeters, locale) })}</Text> : null}
+      <Text tone="secondary">{t('rider.offer.items', { n: p.itemCount })}</Text>
+      {p.earnings ? <Text variant="title">{t('rider.offer.earnings', { amount: formatMoney(p.earnings, locale) })}</Text> : null}
+      {p.amountToCollect ? <Text>{t('rider.job.collect', { amount: formatMoney(p.amountToCollect, locale) })}</Text> : null}
+      {p.ageCheckRequired ? <Text tone="error">{t('rider.job.ageCheck')}</Text> : null}
       {error ? <Text tone="error">{errorText(t, error)}</Text> : null}
       <Button size="large" label={t('rider.offer.accept')} loading={busy === 'accept'} disabled={left === 0} onPress={() => void act('accept')} />
       <Button variant="secondary" label={t('rider.offer.reject')} loading={busy === 'reject'} disabled={left === 0} onPress={() => void act('reject')} />
@@ -43,7 +50,7 @@ function Offer({ offer, onDone }: { offer: RiderOffer; onDone: (accepted: boolea
   );
 }
 
-/** Rider home (§9): availability, position freshness, offers with their countdown, the active job. */
+/** Rider home (§9): availability and approval, position freshness, offers with their countdown and preview (§16.23), the active job. */
 export default function Home() {
   const { t, locale } = useAccount();
   const me = useResource(() => auth.me(), []);
@@ -80,7 +87,7 @@ export default function Home() {
       onRefresh={status.reload}
       footer={
         s && !job ? (
-          online ? (
+          s.blockedBy && !online ? undefined : online ? (
             <Button variant="secondary" size="large" label={t('rider.goOffline')} loading={busy} onPress={toggle} />
           ) : (
             <Button size="large" label={t('rider.goOnline')} loading={busy} onPress={toggle} />
@@ -95,6 +102,8 @@ export default function Home() {
       {s ? (
         <Card style={styles.card}>
           <StatusBadge kind={online ? 'success' : 'pending'} label={online ? t('rider.online') : t('rider.offline')} />
+          {s.blockedBy ? <Text tone="error">{t(`rider.blocked.${s.blockedBy}`)}</Text> : null}
+          {online && sending === 'foreground' ? <Text tone="secondary">{t('rider.location.foregroundOnly')}</Text> : null}
           {online ? (
             <Text tone={s.stale || sending === 'denied' ? 'error' : 'secondary'}>
               {sending === 'denied'

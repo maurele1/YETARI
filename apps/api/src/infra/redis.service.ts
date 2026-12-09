@@ -3,7 +3,7 @@ import { Redis } from 'ioredis';
 import type { ServerEnv } from '@yetari/config';
 import { SERVER_ENV } from './tokens';
 
-/** Redis connection (BullMQ queues will share this config from step 1.7). */
+/** Redis connection for caches and limits (BullMQ jobs use their own connections, JobQueueService). */
 @Injectable()
 export class RedisService implements OnModuleDestroy {
   readonly client: Redis;

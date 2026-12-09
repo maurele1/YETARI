@@ -31,6 +31,6 @@ export class DevPaymentController {
     const system = { type: 'SYSTEM' as const, id: null };
     if (o.paymentStatus === 'UNPAID') await this.states.transition(id, { machine: 'PAYMENT', to: 'PENDING', actor: system, reason: 'dev simulated payment' });
     await this.states.transition(id, { machine: 'PAYMENT', to: 'SUCCEEDED', actor: system, reason: 'dev simulated payment' });
-    return presentOrder(await this.orders.get(id));
+    return presentOrder(await this.orders.get(id), { contacts: true });
   }
 }

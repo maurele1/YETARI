@@ -21,8 +21,8 @@ type Rider = Schemas['AdminRider'];
 
 const kindOf = (s: string) => (['DELIVERED', 'COLLECTED', 'SUCCEEDED', 'ASSIGNED'].includes(s) ? 'success' : ['CANCELLED', 'FAILED', 'EXPIRED'].includes(s) ? 'error' : 'pending');
 
-/** Live orders of a city (§9, §16.11): statuses, rider and last position time, manual dispatch with a reason. */
-export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ city?: string; view?: string; cursor?: string }> }) {
+/** Live orders of a city (§9, §16.11, §16.18): statuses, rider and last position time, automatic offers and their reasoning, the no-rider alert, manual dispatch with a reason. */
+export default async function OperationsPage({ searchParams }: { searchParams: Promise<{ city?: string; view?: string; cursor?: string; offers?: string }> }) {
   const sp = await searchParams;
   const { t, lang } = await getTranslator();
   const me = await getMe();
@@ -35,6 +35,9 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
     ? await Promise.all([adminApi<Schemas['AdminOrderList']>(`/v1/admin/live-orders?${qs}`), adminApi<Rider[]>(`/v1/admin/riders?city=${city.id}`)])
     : [null, null];
   const canDispatch = canSee(me, 'dispatch.EDIT');
+  const offers = sp.offers ? await adminApi<Schemas['AdminOffer'][]>(`/v1/admin/orders/${encodeURIComponent(sp.offers)}/offers`) : null;
+  const here = (extra: Record<string, string>) => `/operations?${new URLSearchParams({ city: city?.id ?? '', view, ...(sp.cursor ? { cursor: sp.cursor } : {}), ...extra })}`;
+  const km = (m: number | null) => (m == null ? '—' : `${(m / 1000).toLocaleString(lang, { maximumFractionDigits: 1 })} km`);
   const time = (iso: string | null | undefined) => (iso ? new Intl.DateTimeFormat(lang, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : '—');
   const online = riders?.ok ? riders.data.filter((r) => r.availability === 'ONLINE') : [];
   const labels = { reason: t('admin.ops.reason'), done: t('admin.ops.done') };
@@ -101,7 +104,70 @@ export default async function OperationsPage({ searchParams }: { searchParams: P
                     {o.rider.stale ? ` · ${t('admin.ops.stale')}` : ''}
                   </p>
                 ) : null}
-                {o.pendingOffer ? <p className="text-bodySmall">{t('admin.ops.offered', { name: o.pendingOffer.riderName ?? '—', time: time(o.pendingOffer.expiresAt) })}</p> : null}
+                {o.pendingOffer ? (
+                  <p className="text-bodySmall">
+                    {t('admin.ops.offered', { name: o.pendingOffer.riderName ?? '—', time: time(o.pendingOffer.expiresAt) })} · {t(o.pendingOffer.automatic ? 'admin.ops.automatic' : 'admin.ops.manual')}
+                  </p>
+                ) : null}
+                {o.needsRiderSince ? (
+                  <p role="alert" className="text-status-error text-bodySmall font-semibold">
+                    {t('admin.ops.needsRiderSince', { time: time(o.needsRiderSince) })}
+                  </p>
+                ) : null}
+                {o.fulfilmentMethod === 'DELIVERY' ? (
+                  sp.offers === o.id ? (
+                    <div className="flex flex-col gap-2 text-bodySmall">
+                      <Link className="text-brand-navy underline" href={here({})}>
+                        {t('admin.ops.hideOffers')}
+                      </Link>
+                      {offers && !offers.ok ? <ApiError message={offers.message ?? t('errors.generic')} /> : null}
+                      {offers?.ok && offers.data.length === 0 ? <p className="text-text-secondary">{t('admin.ops.noOffers')}</p> : null}
+                      {offers?.ok ? (
+                        <table className="w-full text-left">
+                          <thead>
+                            <tr className="border-border-subtle border-b">
+                              <th className="py-1">{t('admin.ops.offerRider')}</th>
+                              <th>{t('admin.ops.offerOutcome')}</th>
+                              <th>{t('admin.ops.offerDistance')}</th>
+                              <th>{t('admin.ops.offerWhy')}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {offers.data.map((f) => (
+                              <tr key={f.id} className="border-border-subtle border-b align-top">
+                                <td className="py-1">
+                                  {f.riderName ?? f.riderId.slice(0, 8)}
+                                  <div className="text-text-secondary">
+                                    {time(f.createdAt)} · {t(f.offeredBy ? 'admin.ops.manual' : 'admin.ops.automatic')}
+                                  </div>
+                                </td>
+                                <td>{t(`admin.ops.offerOutcomes.${f.outcome}`)}</td>
+                                <td>
+                                  {km(f.distanceMeters)}
+                                  {f.radiusMeters != null ? <div className="text-text-secondary">{t('admin.ops.offerRadius', { km: km(f.radiusMeters) })}</div> : null}
+                                </td>
+                                <td>
+                                  {f.scoring ? t(`admin.ops.offerReasons.${f.scoring.reason}`) : (f.reason ?? '—')}
+                                  {f.scoring ? (
+                                    <div className="text-text-secondary">
+                                      {f.scoring.candidates
+                                        .map((c) => `${c.riderId === f.riderId ? '★ ' : ''}${km(c.distanceMeters)} · ${t('admin.ops.offerScore', { score: (c.score / 100).toFixed(0) })}${c.newPartner ? ` · ${t('admin.ops.offerNew')}` : ''}${c.comparable ? '' : ` · ${t('admin.ops.offerFar')}`}`)
+                                        .join(' | ')}
+                                    </div>
+                                  ) : null}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <Link className="text-brand-navy text-bodySmall underline" href={here({ offers: o.id })}>
+                      {t('admin.ops.showOffers')}
+                    </Link>
+                  )
+                ) : null}
                 {canDispatch && o.fulfilmentMethod === 'DELIVERY' && !['PICKED_UP', 'DELIVERED', 'FAILED', 'CANCELLED'].includes(o.fulfilmentStatus) ? (
                   <div className="flex flex-col gap-2">
                     <OpsForm op="dispatch" id={o.id} button={t('admin.ops.dispatch')} tone="primary" labels={labels}>

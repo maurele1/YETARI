@@ -17,11 +17,13 @@ const SYSTEM: Actor = { type: 'SYSTEM', id: null };
 const ACCEPT_ERRORS: Record<string, string> = { pendingOfferForActor: 'OFFER_NOT_AVAILABLE', riderHasNoActiveJob: 'RIDER_HAS_ACTIVE_JOB', dispatchPrerequisites: 'OFFER_NOT_AVAILABLE' };
 
 /**
- * Offers and assignment (§9). Step 1.6 has manual dispatch by operations; the
- * automatic dispatcher (eligibility, ranking, radius, expiry jobs) arrives in
- * step 1.7 on the same offers. Accepting is atomic: the order row is locked,
- * the offer must be the rider's own, pending, unexpired and made for the
- * current assignment version, and the rider must have no active job.
+ * Offers and assignment (§9): manual dispatch by operations, accept, reject
+ * and time-out. The automatic dispatcher (AutoDispatchService) makes offers on
+ * the same records. Accepting is atomic: the order row is locked, the offer
+ * must be the rider's own, pending, unexpired and made for the current
+ * assignment version, and the rider must have no active job (also guaranteed
+ * by a partial unique index on the order table). Only APPROVED riders with no
+ * expired document receive offers (§16.5).
  */
 @Injectable()
 export class DispatchService {
@@ -33,7 +35,7 @@ export class DispatchService {
     private readonly events: OrderEvents,
   ) {}
 
-  /** A rider's city: their active RIDER membership (approval and documents arrive in step 1.9). */
+  /** A rider's city: their active RIDER membership. */
   async riderCity(riderId: string): Promise<string | null> {
     const m = await this.prisma.membership.findFirst({ where: { userId: riderId, role: 'RIDER', status: 'ACTIVE', scopeType: 'CITY' }, select: { scopeId: true } });
     return m?.scopeId ?? null;
@@ -135,9 +137,59 @@ export class DispatchService {
     return db.order.findFirst({ where: { assignedRiderId: riderId, assignmentStatus: 'ASSIGNED', fulfilmentStatus: { notIn: [...TERMINAL_FULFILMENT] } }, orderBy: { createdAt: 'desc' } });
   }
 
+  /** Why a rider may not receive jobs (§16.5), or null: approval and documents. */
+  async approvalProblem(riderId: string): Promise<'RIDER_NOT_APPROVED' | 'RIDER_DOCUMENTS_EXPIRED' | null> {
+    const profile = await this.prisma.riderProfile.findUnique({ where: { userId: riderId }, select: { status: true } });
+    if (profile?.status !== 'APPROVED') return 'RIDER_NOT_APPROVED';
+    const expired = await this.prisma.riderDocument.count({ where: { userId: riderId, expiresAt: { lte: new Date() } } });
+    return expired > 0 ? 'RIDER_DOCUMENTS_EXPIRED' : null;
+  }
+
+  /**
+   * Operations approve, suspend or deactivate a rider with a reason (§16.5).
+   * The full onboarding (applications, eligibility rules, waivers, documents)
+   * arrives with step 1.9; a rider who stops being APPROVED goes offline and
+   * loses any pending offer at once.
+   */
+  async setRiderStatus(p: Principal, riderId: string, status: 'APPROVED' | 'SUSPENDED' | 'DEACTIVATED' | 'REJECTED', reason: string) {
+    const cityId = await this.riderCity(riderId);
+    if (!cityId) throw notFound('RIDER_NOT_FOUND');
+    const city = await this.prisma.city.findUniqueOrThrow({ where: { id: cityId }, select: { countryCode: true } });
+    assertCan(p, 'riders.EDIT', { countryCode: city.countryCode, cityId });
+    const before = await this.prisma.riderProfile.findUnique({ where: { userId: riderId } });
+    const profile = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.riderProfile.upsert({
+        where: { userId: riderId },
+        create: { userId: riderId, status, statusReason: reason, statusChangedBy: p.userId, statusChangedAt: new Date() },
+        update: { status, statusReason: reason, statusChangedBy: p.userId, statusChangedAt: new Date() },
+      });
+      if (status !== 'APPROVED') await tx.riderPresence.updateMany({ where: { userId: riderId }, data: { availability: 'OFFLINE', availabilityAt: new Date() } });
+      await this.audit.record({ actorId: p.userId, action: 'rider.status_changed', targetType: 'user', targetId: riderId, before: { status: before?.status ?? null }, after: { status }, reason }, tx);
+      return row;
+    });
+    if (status !== 'APPROVED') await this.withdrawOffers(riderId, 'RIDER_NOT_APPROVED');
+    return profile;
+  }
+
+  /** The rider's pending offers end now (gone offline, suspended); the dispatcher moves on to someone else. */
+  async withdrawOffers(riderId: string, reason: string) {
+    const pending = await this.prisma.dispatchOffer.findMany({ where: { riderId, outcome: 'PENDING' } });
+    for (const offer of pending) {
+      const o = await this.prisma.order.findUnique({ where: { id: offer.orderId }, select: { assignmentStatus: true, assignmentVersion: true, version: true } });
+      if (o?.assignmentStatus !== 'OFFERED' || o.assignmentVersion !== offer.assignmentVersion) continue;
+      try {
+        await this.state.transition(offer.orderId, { machine: 'ASSIGNMENT', to: 'EXPIRED', actor: SYSTEM, reason, expectedVersion: o.version });
+      } catch {
+        // The order moved on already.
+      }
+    }
+  }
+
   private async assertRiderAvailable(riderId: string, cityId: string) {
     const city = await this.riderCity(riderId);
     if (city !== cityId) throw conflict('RIDER_NOT_ELIGIBLE');
+    const problem = await this.approvalProblem(riderId);
+    if (problem) throw conflict(problem);
     const presence = await this.prisma.riderPresence.findUnique({ where: { userId: riderId } });
     if (!presence || presence.availability !== 'ONLINE') throw conflict('RIDER_OFFLINE');
     if (this.isStale(presence.locationAt, await this.locationFreshness(cityId))) throw conflict('RIDER_LOCATION_STALE');
