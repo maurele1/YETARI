@@ -28,6 +28,7 @@ export default defineConfig(async () => {
   // Jobs of this run stay apart from other runs; the safety-net sweep would race the tests' own timing.
   process.env.QUEUE_PREFIX = `yetari-${runDb}`;
   process.env.DISPATCH_SWEEP_SECONDS = '0';
+  process.env.EXCEPTIONS_SWEEP_SECONDS = '0';
 
   return {
     plugins: [swc.vite({ module: { type: 'es6' } })],

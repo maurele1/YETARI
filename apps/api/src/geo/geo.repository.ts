@@ -240,10 +240,10 @@ export class GeoRepository {
    * Riders who may receive an automatic offer for an order (§9, §16.5, §16.28 first filters), nearest first:
    * an active RIDER membership in the city, APPROVED, no expired document, ONLINE, a position fresher than
    * `freshnessSeconds` within `radiusMeters` of the pickup (ST_DWithin), no active job, no other pending
-   * offer, and not already offered this order.
+   * offer, not already offered this order, and a vehicle type and equipment that fit the job (§16.28).
    */
   async dispatchCandidates(
-    q: { cityId: string; orderId: string; pickup: LatLng; radiusMeters: number; freshnessSeconds: number; limit: number },
+    q: { cityId: string; orderId: string; pickup: LatLng; radiusMeters: number; freshnessSeconds: number; limit: number; vehicleTypes: readonly string[]; equipment: readonly string[] },
     db: Db = this.prisma,
   ): Promise<Array<{ riderId: string; distanceMeters: number }>> {
     assertLatLng(q.pickup);
@@ -254,6 +254,8 @@ export class GeoRepository {
       CROSS JOIN pickup
       JOIN "RiderProfile" rp ON rp."userId" = p."userId" AND rp."status" = 'APPROVED'
       WHERE p."availability" = 'ONLINE'
+        AND rp."vehicleType" = ANY(${[...q.vehicleTypes]}::text[])
+        AND rp."equipment" @> ${[...q.equipment]}::text[]
         AND p."location" IS NOT NULL
         AND p."locationAt" > now() - make_interval(secs => ${q.freshnessSeconds})
         AND ST_DWithin(p."location", pickup.g, ${q.radiusMeters})

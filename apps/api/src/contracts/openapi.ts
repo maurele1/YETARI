@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MatrixImportBody, MatrixSaveBody, PriceChangeBody, ReasonBody, SimulateBody, ZoneCreateBody, ZoneImportBody, ZoneUpdateBody } from './admin-schemas';
 import * as D from './delivery-schemas';
+import * as X from './exceptions-schemas';
 import * as S from './schemas';
 
 /**
@@ -178,6 +179,17 @@ export const ROUTES: Record<string, Operation> = {
   'POST /v1/admin/orders/:id/release': { summary: 'Take an order back from a rider before pickup, with a reason', tag: 'admin', body: D.ReleaseInput, response: S.Order, status: 200 },
   'GET /v1/admin/orders/:id/offers': { summary: 'Every offer of an order with the dispatcher\'s reasoning (§16.18)', tag: 'admin', response: { arrayOf: D.AdminOffer } },
   'PUT /v1/admin/riders/:id/approval': { summary: 'Approve, suspend, deactivate or reject a rider, with a reason (§16.5)', tag: 'admin', body: D.RiderApprovalInput, response: object },
+  'PUT /v1/admin/riders/:id/vehicle': { summary: 'Set a rider\'s vehicle and equipment, with a reason (§16.28)', tag: 'admin', body: D.RiderVehicleInput, response: D.RiderVehicle },
+  // ───────────── Cancellations, refunds and exceptions (step 1.7b) ─────────────
+  'GET /v1/orders/:id/cancellation': { summary: 'Customer: what cancelling now would cost, before confirming (§16.26)', tag: 'orders', response: X.CancellationPreview },
+  'POST /v1/orders/:id/no-rider': { summary: 'Customer: no rider found, keep waiting or cancel for free (§16.27)', tag: 'orders', body: X.NoRiderChoiceInput, response: S.Order, status: 200 },
+  'POST /v1/orders/:id/return-received': { summary: 'Merchant: goods of a failed delivery are back in the store (§16.27)', tag: 'orders', response: object, status: 200 },
+  'POST /v1/rider/jobs/:orderId/issues': { summary: 'Rider: report an unreachable recipient, a wrong address or an incident (§16.27)', tag: 'rider', body: X.RiderIssueInput, response: object, status: 200 },
+  'GET /v1/admin/exceptions/catalogue': { summary: 'The exception catalogue: owners, timers, automatic actions (§16.27)', tag: 'admin', response: { arrayOf: X.ExceptionDefinitionDto } },
+  'GET /v1/admin/issues': { summary: 'Open (or all) exceptions of a city, oldest owner first (§16.27)', tag: 'admin', query: X.IssueQuery, response: { arrayOf: X.IssueDto } },
+  'POST /v1/admin/issues/:id/resolve': { summary: 'Close an exception with what was done', tag: 'admin', body: X.ResolveIssueInput, response: X.IssueDto, status: 200 },
+  'POST /v1/admin/orders/:id/handover-code/reissue': { summary: 'Send the customer a fresh code after too many wrong ones (§10.3)', tag: 'admin', body: X.ReissueCodeInput, response: object, status: 200 },
+  'GET /v1/admin/orders/:id/money': { summary: 'An order\'s cancellation, refunds and ledger journals (§8.1, §7.5)', tag: 'admin', response: X.OrderMoney },
 
   // ───────────── Admin: catalogue ─────────────
   'GET /v1/admin/merchants': { summary: 'Merchants', tag: 'admin-catalogue', queryNames: ['country'], response: object },

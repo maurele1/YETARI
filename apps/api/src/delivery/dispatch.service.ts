@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service';
 import { assertCan, type Principal } from '../auth/principal';
 import { AppError, conflict, notFound } from '../common/errors';
 import type { Order, Prisma } from '../generated/prisma/client';
+import { CapacityService, loadOf } from '../orders/capacity.service';
 import { OrderEvents } from '../orders/order-events';
 import { OFFER_TIMEOUT, OrderStateService, type Actor } from '../orders/state/order-state.service';
 import { TERMINAL_FULFILMENT } from '../orders/state/transitions';
@@ -33,6 +34,7 @@ export class DispatchService {
     private readonly rules: RulesService,
     private readonly audit: AuditService,
     private readonly events: OrderEvents,
+    private readonly capacity: CapacityService,
   ) {}
 
   /** A rider's city: their active RIDER membership. */
@@ -58,7 +60,7 @@ export class DispatchService {
     const order = await this.prisma.order.findUnique({ where: { id: orderId } });
     if (!order) throw notFound('ORDER_NOT_FOUND');
     assertCan(p, 'dispatch.EDIT', { countryCode: order.countryCode, cityId: order.cityId });
-    await this.assertRiderAvailable(riderId, order.cityId);
+    await this.assertRiderAvailable(riderId, order);
     const staff: Actor = { type: 'SUPPORT', id: p.userId };
     const timeout = (await this.rules.get('dispatch.manualOfferTimeout', order.dropoffZoneId ? { zoneId: order.dropoffZoneId } : { cityId: order.cityId })).value as number;
 
@@ -171,6 +173,26 @@ export class DispatchService {
     return profile;
   }
 
+  /** Vehicle and equipment (§16.28), audited; pending offers the new vehicle cannot carry are withdrawn. */
+  async setRiderVehicle(p: Principal, riderId: string, input: { vehicleType: string; equipment: string[]; reason: string }) {
+    const cityId = await this.riderCity(riderId);
+    if (!cityId) throw notFound('RIDER_NOT_FOUND');
+    const city = await this.prisma.city.findUniqueOrThrow({ where: { id: cityId }, select: { countryCode: true } });
+    assertCan(p, 'riders.EDIT', { countryCode: city.countryCode, cityId });
+    const equipment = [...new Set(input.equipment)].sort();
+    const before = await this.prisma.riderProfile.findUnique({ where: { userId: riderId } });
+    const row = await this.prisma.$transaction(async (tx) => {
+      const r = await tx.riderProfile.upsert({ where: { userId: riderId }, create: { userId: riderId, vehicleType: input.vehicleType, equipment }, update: { vehicleType: input.vehicleType, equipment } });
+      await this.audit.record(
+        { actorId: p.userId, action: 'rider.vehicle_changed', targetType: 'user', targetId: riderId, before: before ? { vehicleType: before.vehicleType, equipment: before.equipment } : null, after: { vehicleType: r.vehicleType, equipment: r.equipment }, reason: input.reason },
+        tx,
+      );
+      return r;
+    });
+    await this.withdrawOffers(riderId, 'RIDER_VEHICLE_CHANGED');
+    return { id: row.userId, vehicleType: row.vehicleType, equipment: row.equipment };
+  }
+
   /** The rider's pending offers end now (gone offline, suspended); the dispatcher moves on to someone else. */
   async withdrawOffers(riderId: string, reason: string) {
     const pending = await this.prisma.dispatchOffer.findMany({ where: { riderId, outcome: 'PENDING' } });
@@ -185,11 +207,18 @@ export class DispatchService {
     }
   }
 
-  private async assertRiderAvailable(riderId: string, cityId: string) {
+  private async assertRiderAvailable(riderId: string, order: Order) {
+    const cityId = order.cityId;
     const city = await this.riderCity(riderId);
     if (city !== cityId) throw conflict('RIDER_NOT_ELIGIBLE');
     const problem = await this.approvalProblem(riderId);
     if (problem) throw conflict(problem);
+    // Manual dispatch obeys the same capacity rules as automatic offers (§9, §16.28).
+    const profile = await this.prisma.riderProfile.findUnique({ where: { userId: riderId }, select: { vehicleType: true, equipment: true } });
+    const scope = order.pickupZoneId ? { zoneId: order.pickupZoneId } : { cityId };
+    if (!profile || !(await this.capacity.riderCanCarry(profile, loadOf(order), scope))) {
+      throw conflict('RIDER_VEHICLE_TOO_SMALL', { vehicleType: profile?.vehicleType ?? null, sizeClass: order.sizeClass, weightGrams: order.weightGrams, equipment: order.equipment });
+    }
     const presence = await this.prisma.riderPresence.findUnique({ where: { userId: riderId } });
     if (!presence || presence.availability !== 'ONLINE') throw conflict('RIDER_OFFLINE');
     if (this.isStale(presence.locationAt, await this.locationFreshness(cityId))) throw conflict('RIDER_LOCATION_STALE');

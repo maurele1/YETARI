@@ -125,6 +125,10 @@ Interface constants marked `// not-a-rule:`: map tile size, zoom range, padding 
 
 New settings in `.env.example`: `CALL_PROVIDER` (`direct`: the server gives the real number during the active window and logs it; a masked-calling provider plugs in behind the `CallProvider` interface), `QUEUE_PREFIX` (Redis key prefix for queues), `JOBS_WORKER` (`off` on API instances that must not run queue jobs), `DISPATCH_SWEEP_SECONDS` (safety sweep interval; 0 turns it off, as in tests).
 
+## Step 1.7b: no new dependencies
+
+Cancellations, refunds, the minimal ledger, exceptions and vehicle capacity use what is already installed (Prisma, BullMQ, zod). New setting in `.env.example`: `EXCEPTIONS_SWEEP_SECONDS` (safety sweep for exception timers and the unpaid / silent rider / stuck order watchdogs; 0 turns it off, as in tests, where the tests call the sweep themselves).
+
 ## Node 26 LTS evaluation (step 1.1)
 
 Node 26.14.0 (LTS "Lithium", released 2026-11-30) was tested on a copy of this repo:

@@ -22,12 +22,17 @@ import { AddressCheckController, AddressesController, AdminOrdersController, Ord
 import { OrdersService } from './orders.service';
 import { QuoteService } from './quote.service';
 import { OrderStateService } from './state/order-state.service';
+import { CancellationService } from './cancellation/cancellation.service';
+import { CapacityService } from './capacity.service';
+import { LedgerService } from '../money/ledger.service';
+import { RefundsService } from '../money/refunds.service';
+import { RefundOutcomesService } from '../money/refund-outcomes.service';
 
-/** Catalogue, stock, addresses, quotes and orders (steps 1.4–1.5). */
+/** Catalogue, stock, addresses, quotes and orders, with cancellations, refunds and the ledger (steps 1.4–1.5, 1.7b). */
 @Module({
   imports: [RulesModule, PricingModule, AuthModule, LiveModule],
   controllers: [PublicCatalogueController, PartnerStoresController, AdminCatalogueController, PartnerCatalogueController, AdminCatalogueModerationController, BulkController, AddressesController, AddressCheckController, QuotesController, OrdersController, AdminOrdersController],
-  providers: [CatalogueService, ProductsService, StockService, ChangeRequestsService, ModerationService, MerchantStaffService, BulkService, ReadinessService, AddressesService, QuoteService, IdempotencyService, OrderStateService, OrdersService, OrderEvents, HandoverService],
-  exports: [OrderStateService, OrdersService, QuoteService, CatalogueService, ProductsService, OrderEvents, HandoverService, StockService],
+  providers: [CatalogueService, ProductsService, StockService, ChangeRequestsService, ModerationService, MerchantStaffService, BulkService, ReadinessService, AddressesService, QuoteService, IdempotencyService, OrderStateService, OrdersService, OrderEvents, HandoverService, CancellationService, LedgerService, RefundsService, RefundOutcomesService, CapacityService],
+  exports: [CapacityService, CancellationService, LedgerService, RefundsService, RefundOutcomesService, OrderStateService, OrdersService, QuoteService, CatalogueService, ProductsService, OrderEvents, HandoverService, StockService],
 })
 export class OrdersModule {}

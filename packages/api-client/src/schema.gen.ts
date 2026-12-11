@@ -1784,6 +1784,176 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/riders/{id}/vehicle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a rider's vehicle and equipment, with a reason (§16.28) */
+        put: operations["putAdminRidersByIdVehicle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer: what cancelling now would cost, before confirming (§16.26) */
+        get: operations["getOrdersByIdCancellation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/no-rider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer: no rider found, keep waiting or cancel for free (§16.27) */
+        post: operations["postOrdersByIdNoRider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/return-received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merchant: goods of a failed delivery are back in the store (§16.27) */
+        post: operations["postOrdersByIdReturnReceived"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rider/jobs/{orderId}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rider: report an unreachable recipient, a wrong address or an incident (§16.27) */
+        post: operations["postRiderJobsByOrderIdIssues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/exceptions/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The exception catalogue: owners, timers, automatic actions (§16.27) */
+        get: operations["getAdminExceptionsCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open (or all) exceptions of a city, oldest owner first (§16.27) */
+        get: operations["getAdminIssues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/issues/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close an exception with what was done */
+        post: operations["postAdminIssuesByIdResolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{id}/handover-code/reissue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the customer a fresh code after too many wrong ones (§10.3) */
+        post: operations["postAdminOrdersByIdHandoverCodeReissue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{id}/money": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An order's cancellation, refunds and ledger journals (§8.1, §7.5) */
+        get: operations["getAdminOrdersByIdMoney"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/merchants": {
         parameters: {
             query?: never;
@@ -3105,6 +3275,9 @@ export interface components {
             /** @enum {string} */
             approval: "APPLIED" | "DOCUMENTS_SUBMITTED" | "TRAINING" | "APPROVED" | "REJECTED" | "SUSPENDED" | "DEACTIVATED";
             documentsExpired: boolean;
+            /** @enum {string} */
+            vehicleType: "BICYCLE" | "MOTO" | "CAR" | "VAN";
+            equipment: ("HOT_BAG" | "COLD_BOX" | "TOP_BOX")[];
         };
         AgeCheckInput: {
             /** @enum {string} */
@@ -3154,6 +3327,31 @@ export interface components {
             dial: string;
             expiresAt: string | null;
         };
+        Cancellation: {
+            /** @enum {string} */
+            kind: "CANCELLED" | "FAILED";
+            /** @enum {string} */
+            stage: "NOT_PLACED" | "BEFORE_ACCEPTANCE" | "PREPARING" | "READY" | "ON_THE_WAY" | "PICKUP_READY" | "PARCEL_BEFORE_PICKUP" | "PARCEL_RIDER_AT_SENDER" | "PARCEL_PICKED_UP";
+            actorType: string;
+            reasonCode: string | null;
+            /** @enum {string} */
+            fault: "CUSTOMER" | "MERCHANT" | "RIDER" | "PLATFORM" | "NONE";
+            paid: components["schemas"]["Money"];
+            fee: components["schemas"]["Money"];
+            refund: components["schemas"]["Money"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CancellationPreview: {
+            allowed: boolean;
+            refusal: string | null;
+            /** @enum {string} */
+            stage: "NOT_PLACED" | "BEFORE_ACCEPTANCE" | "PREPARING" | "READY" | "ON_THE_WAY" | "PICKUP_READY" | "PARCEL_BEFORE_PICKUP" | "PARCEL_RIDER_AT_SENDER" | "PARCEL_PICKED_UP";
+            paid: components["schemas"]["Money"];
+            fee: components["schemas"]["Money"];
+            refund: components["schemas"]["Money"];
+            fault: ("CUSTOMER" | "MERCHANT" | "RIDER" | "PLATFORM" | "NONE") | null;
+        };
         ChangeAnswerInput: {
             /** @enum {string} */
             choice: "SUBSTITUTE" | "REMOVE" | "CANCEL";
@@ -3197,6 +3395,14 @@ export interface components {
             /** Format: uuid */
             quoteId: string;
         };
+        CustomerIssue: {
+            kind: string;
+            /** Format: date-time */
+            since: string;
+            data: {
+                [key: string]: unknown;
+            } | null;
+        };
         DispatchInput: {
             /** Format: uuid */
             riderId: string;
@@ -3210,8 +3416,24 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        ExceptionDefinition: {
+            kind: string;
+            /** @enum {string} */
+            owner: "CUSTOMER" | "MERCHANT" | "RIDER" | "OPS" | "SUPPORT" | "FINANCE";
+            timerRule: string | null;
+            escalatesTo: ("CUSTOMER" | "MERCHANT" | "RIDER" | "OPS" | "SUPPORT" | "FINANCE") | null;
+            tellsCustomer: boolean;
+            /** @enum {string} */
+            automatic: "YES" | "EXISTING_FLOW" | "LATER";
+            laterStep: string | null;
+        };
         FailInput: {
             reason: string;
+            /**
+             * @default OTHER
+             * @enum {string}
+             */
+            reasonCode: "RECIPIENT_UNREACHABLE" | "REFUSED_AT_DOOR" | "WRONG_ADDRESS" | "AGE_CHECK_REFUSED" | "INCIDENT" | "OTHER";
         };
         HandoverCode: {
             code: string;
@@ -3236,6 +3458,30 @@ export interface components {
             fr: string;
             en: string;
         };
+        Issue: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            orderStatus: string;
+            kind: string;
+            /** @enum {string} */
+            status: "OPEN" | "ESCALATED" | "RESOLVED";
+            /** @enum {string} */
+            owner: "CUSTOMER" | "MERCHANT" | "RIDER" | "OPS" | "SUPPORT" | "FINANCE";
+            dueAt: string | null;
+            step: number;
+            note: string | null;
+            data: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            escalatedAt: string | null;
+            resolvedAt: string | null;
+            resolution: string | null;
+        };
         JobStop: {
             location: components["schemas"]["LatLng"];
             landmark: string;
@@ -3249,6 +3495,18 @@ export interface components {
                 type: "MultiPolygon";
                 coordinates: number[][][][];
             } | null;
+        };
+        Journal: {
+            /** Format: uuid */
+            id: string;
+            purpose: string;
+            sourceEventId: string;
+            /** Format: date-time */
+            createdAt: string;
+            entries: {
+                account: string;
+                amount: components["schemas"]["Money"];
+            }[];
         };
         LatLng: {
             lat: number;
@@ -3342,6 +3600,10 @@ export interface components {
             amountMinor: string;
             currency: string;
         };
+        NoRiderChoiceInput: {
+            /** @enum {string} */
+            choice: "WAIT" | "CANCEL";
+        };
         OfferPreview: {
             /** @enum {string} */
             type: "FOOD" | "GROCERY" | "SHOP" | "PHARMACY" | "PARCEL";
@@ -3427,6 +3689,11 @@ export interface components {
         OrderList: {
             items: components["schemas"]["Order"][];
             nextCursor: string | null;
+        };
+        OrderMoney: {
+            cancellation: components["schemas"]["Cancellation"] | null;
+            refunds: components["schemas"]["Refund"][];
+            journals: components["schemas"]["Journal"][];
         };
         ParcelInput: {
             contentsCategory: string;
@@ -3740,6 +4007,22 @@ export interface components {
         ReasonBody: {
             reason: string;
         };
+        Refund: {
+            /** Format: uuid */
+            id: string;
+            amount: components["schemas"]["Money"];
+            /** @enum {string} */
+            status: "REQUESTED" | "APPROVED" | "SUBMITTED" | "SUCCEEDED" | "FAILED";
+            reason: string;
+            approvedByPolicy: boolean;
+            providerReference: string | null;
+            failureReason: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReissueCodeInput: {
+            reason: string;
+        };
         ReleaseInput: {
             reason: string;
         };
@@ -3763,6 +4046,9 @@ export interface components {
             action: "DISMISS" | "UNPUBLISH";
             reason: string;
         };
+        ResolveIssueInput: {
+            resolution: string;
+        };
         RiderApprovalInput: {
             /** @enum {string} */
             status: "APPROVED" | "SUSPENDED" | "DEACTIVATED" | "REJECTED";
@@ -3771,6 +4057,11 @@ export interface components {
         RiderAvailabilityInput: {
             /** @enum {string} */
             availability: "ONLINE" | "OFFLINE";
+        };
+        RiderIssueInput: {
+            /** @enum {string} */
+            kind: "RECIPIENT_UNREACHABLE" | "WRONG_ADDRESS" | "RIDER_INCIDENT";
+            note?: string | null;
         };
         RiderJob: {
             /** Format: uuid */
@@ -3797,6 +4088,12 @@ export interface components {
             } | null;
             arrivedAtPickupAt: string | null;
             arrivedAtDropoffAt: string | null;
+            issues: {
+                kind: string;
+                /** @enum {string} */
+                status: "OPEN" | "ESCALATED" | "RESOLVED";
+                dueAt: string | null;
+            }[];
             canCall: boolean;
             items: {
                 name: components["schemas"]["I18nName"];
@@ -3840,6 +4137,20 @@ export interface components {
             blockedBy: ("RIDER_NOT_APPROVED" | "RIDER_DOCUMENTS_EXPIRED") | null;
             activeJob: components["schemas"]["RiderJob"] | null;
             offers: components["schemas"]["RiderOffer"][];
+        };
+        RiderVehicle: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            vehicleType: "BICYCLE" | "MOTO" | "CAR" | "VAN";
+            equipment: ("HOT_BAG" | "COLD_BOX" | "TOP_BOX")[];
+        };
+        RiderVehicleInput: {
+            /** @enum {string} */
+            vehicleType: "BICYCLE" | "MOTO" | "CAR" | "VAN";
+            /** @default [] */
+            equipment: ("HOT_BAG" | "COLD_BOX" | "TOP_BOX")[];
+            reason: string;
         };
         SearchResult: {
             stores: components["schemas"]["StoreSummary"][];
@@ -4147,6 +4458,8 @@ export interface components {
             } | null;
             arrivedAt: string | null;
             sharingLocation: boolean;
+            issue: components["schemas"]["CustomerIssue"] | null;
+            cancellation: components["schemas"]["Cancellation"] | null;
             events: components["schemas"]["OrderEvent"][];
         };
         TransitionInput: {
@@ -4158,6 +4471,10 @@ export interface components {
             reason?: string | null;
             version?: number;
             prepMinutes?: number;
+            reasonCode?: string;
+            /** @enum {string} */
+            fault?: "CUSTOMER" | "MERCHANT" | "RIDER" | "PLATFORM" | "NONE";
+            waiveFee?: boolean;
         };
         Variant: {
             /** Format: uuid */
@@ -8208,6 +8525,341 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putAdminRidersByIdVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderVehicleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiderVehicle"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOrdersByIdCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancellationPreview"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postOrdersByIdNoRider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoRiderChoiceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postOrdersByIdReturnReceived: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postRiderJobsByOrderIdIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiderIssueInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminExceptionsCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExceptionDefinition"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminIssues: {
+        parameters: {
+            query: {
+                city: string;
+                status?: "open" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"][];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminIssuesByIdResolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveIssueInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postAdminOrdersByIdHandoverCodeReissue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReissueCodeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Error with a stable code (translated with errors.<code>) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminOrdersByIdMoney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderMoney"];
                 };
             };
             /** @description Error with a stable code (translated with errors.<code>) */

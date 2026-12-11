@@ -16,9 +16,11 @@ export const dynamic = 'force-dynamic';
 const REFRESH_SECONDS = 30; // not-a-rule: screen refresh interval
 const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const DECISIONS = ['APPROVED', 'SUSPENDED', 'DEACTIVATED', 'REJECTED'] as const;
+const VEHICLES = ['BICYCLE', 'MOTO', 'CAR', 'VAN'] as const; // not-a-rule: the API's vocabulary; which ones run is a Rules center setting
+const EQUIPMENT = ['HOT_BAG', 'COLD_BOX', 'TOP_BOX'] as const; // not-a-rule: the API's vocabulary
 const CITY_VIEW: [number, number] = [4.05, 9.7]; // not-a-rule: initial map view (Douala) before any rider position
 
-/** Riders of a city (§9, §12.1, §16.5): approval and documents, availability, last GPS update time (stale shown as stale), current order, on a lazy map. */
+/** Riders of a city (§9, §12.1, §16.5, §16.28): approval and documents, vehicle and equipment, availability, last GPS update time (stale shown as stale), current order, on a lazy map. */
 export default async function RidersPage({ searchParams }: { searchParams: Promise<{ city?: string; map?: string }> }) {
   const sp = await searchParams;
   const { t, lang } = await getTranslator();
@@ -70,6 +72,7 @@ export default async function RidersPage({ searchParams }: { searchParams: Promi
               <tr className="border-border-subtle border-b">
                 <th className="py-2">{t('admin.riders.name')}</th>
                 <th>{t('admin.riders.approval')}</th>
+                <th>{t('admin.riders.vehicle')}</th>
                 <th>{t('admin.riders.availability')}</th>
                 <th>{t('admin.riders.lastGps')}</th>
                 <th>{t('admin.riders.order')}</th>
@@ -98,6 +101,31 @@ export default async function RidersPage({ searchParams }: { searchParams: Promi
                               </option>
                             ))}
                           </select>
+                        </OpsForm>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="py-2">
+                    <div className="flex flex-col gap-1">
+                      <span>
+                        {t(`admin.riders.vehicleType.${r.vehicleType}`)}
+                        {r.equipment.length ? ` · ${r.equipment.map((e) => t(`admin.riders.equipment.${e}`)).join(', ')}` : ''}
+                      </span>
+                      {canEdit ? (
+                        <OpsForm op="riderVehicle" id={r.id} button={t('admin.riders.saveVehicle')} labels={labels}>
+                          <select name="vehicleType" defaultValue={r.vehicleType} aria-label={t('admin.riders.vehicle')} className={field}>
+                            {VEHICLES.map((v) => (
+                              <option key={v} value={v}>
+                                {t(`admin.riders.vehicleType.${v}`)}
+                              </option>
+                            ))}
+                          </select>
+                          {EQUIPMENT.map((e) => (
+                            <label key={e} className="flex items-center gap-1 text-bodySmall">
+                              <input type="checkbox" name="equipment" value={e} defaultChecked={r.equipment.includes(e)} />
+                              {t(`admin.riders.equipment.${e}`)}
+                            </label>
+                          ))}
                         </OpsForm>
                       ) : null}
                     </div>

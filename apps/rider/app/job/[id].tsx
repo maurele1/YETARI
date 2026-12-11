@@ -5,9 +5,9 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { AuthError } from '@yetari/api-client';
-import { Button, Card, ErrorNotice, Field, Screen, StatusBadge, Text, TileMap, colors, errorText, formatMoney, formatTime, radius, spacing, useAccount, useLive, useResource, type MapPoint } from '@yetari/ui/native';
+import { Button, Card, Chip, ErrorNotice, Field, Screen, StatusBadge, Text, TileMap, colors, errorText, formatMoney, formatTime, radius, spacing, useAccount, useLive, useResource, useSecondsLeft, type MapPoint } from '@yetari/ui/native';
 import { auth } from '../../src/account';
-import { mapAttribution, mapTiles, name, navigateTo, rider, type JobStop } from '../../src/rider';
+import { FAIL_REASONS, mapAttribution, mapTiles, name, navigateTo, rider, type FailReason, type JobStop } from '../../src/rider';
 
 const PHOTO_WIDTH = 1024; // not-a-rule: upload size for weak data (§12); the server re-encodes to WebP
 const PHOTO_QUALITY = 0.6; // not-a-rule: JPEG quality before upload
@@ -44,7 +44,8 @@ function Stop({ title, stop, arrivedAt, onCall, calling, canCall }: { title: str
 /**
  * Active job (§2B.4 large text and buttons): go to the store, confirm pickup,
  * go to the customer, take the delivery code, optional proof photo, cash
- * if collected at the door, or report a failure with its reason.
+ * if collected at the door, report a problem (unreachable recipient with the
+ * wait at the door, address, incident) or a failure with its coded reason (§16.27).
  */
 export default function JobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,6 +59,7 @@ export default function JobScreen() {
   const [photo, setPhoto] = useState<string | null>(null);
   const [failing, setFailing] = useState(false);
   const [reason, setReason] = useState('');
+  const [reasonCode, setReasonCode] = useState<FailReason>('OTHER');
 
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   useEffect(() => {
@@ -118,6 +120,8 @@ export default function JobScreen() {
   const finished = s === 'DELIVERED' || s === 'FAILED' || s === 'CANCELLED';
   const needsPhoto = j.proofPhotoRequired && !j.proofPhoto;
   const target = atStore ? j.pickup : onTheWay ? j.dropoff : null;
+  const reported = (kind: string) => j.issues.find((i) => i.kind === kind);
+  const unreachable = reported('RECIPIENT_UNREACHABLE');
   const points: MapPoint[] = [];
   if (here && !finished) points.push({ id: 'me', ...here, mark: t('rider.map.meMark'), tone: 'navy' });
   if (target) points.push({ id: 'target', ...target.location, mark: atStore ? t('rider.map.pickupMark') : t('rider.map.dropoffMark'), tone: 'gold' });
@@ -214,10 +218,22 @@ export default function JobScreen() {
           ) : (
             <StatusBadge kind="success" label={t('rider.job.codeOk')} />
           )}
+          <Card style={styles.card}>
+            <Text weight="semibold">{t('rider.issue.title')}</Text>
+            {unreachable ? <WaitAtDoor dueAt={unreachable.dueAt} /> : <Button variant="secondary" size="large" label={t('rider.issue.unreachable')} loading={busy === 'unreachable'} onPress={() => void run('unreachable', () => rider.report(id, 'RECIPIENT_UNREACHABLE'))} />}
+            {reported('WRONG_ADDRESS') ? <StatusBadge kind="pending" label={t('rider.issue.addressSent')} /> : <Button variant="secondary" label={t('rider.issue.address')} loading={busy === 'address'} onPress={() => void run('address', () => rider.report(id, 'WRONG_ADDRESS'))} />}
+            {reported('RIDER_INCIDENT') ? <StatusBadge kind="pending" label={t('rider.issue.incidentSent')} /> : <Button variant="text" label={t('rider.issue.incident')} loading={busy === 'incident'} onPress={() => void run('incident', () => rider.report(id, 'RIDER_INCIDENT'))} />}
+          </Card>
           {failing ? (
             <Card style={styles.card}>
+              <Text weight="semibold">{t('rider.job.failWhy')}</Text>
+              <View style={styles.chips}>
+                {FAIL_REASONS.map((r) => (
+                  <Chip key={r} label={t(`rider.fail.${r}`)} selected={reasonCode === r} onPress={() => setReasonCode(r)} />
+                ))}
+              </View>
               <Field label={t('rider.job.failReason')} value={reason} onChangeText={setReason} multiline />
-              <Button variant="secondary" label={t('rider.job.failConfirm')} disabled={reason.trim().length < 3} loading={busy === 'fail'} onPress={() => void run('fail', () => rider.fail(id, reason.trim()))} />
+              <Button variant="secondary" label={t('rider.job.failConfirm')} disabled={reason.trim().length < 3} loading={busy === 'fail'} onPress={() => void run('fail', () => rider.fail(id, reason.trim(), reasonCode))} />
               <Button variant="text" label={t('common.cancel')} onPress={() => setFailing(false)} />
             </Card>
           ) : (
@@ -229,7 +245,17 @@ export default function JobScreen() {
   );
 }
 
+/** The wait at the door before an unreachable recipient's delivery can be failed (§16.27). */
+function WaitAtDoor({ dueAt }: { dueAt: string | null }) {
+  const { t } = useAccount();
+  const left = useSecondsLeft(dueAt);
+  if (!dueAt || left === 0) return <StatusBadge kind="pending" label={t('rider.issue.waitOver')} />;
+  const m = Math.floor(left / 60); // not-a-rule: seconds per minute
+  return <Text variant="title" accessibilityLiveRegion="polite">{t('rider.issue.waiting', { time: `${m}:${String(left % 60).padStart(2, '0')}` })}</Text>;
+}
+
 const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[2] },
   card: { gap: spacing[3] },
   pair: { flexDirection: 'row', gap: spacing[2] },
   flex: { flex: 1 },

@@ -3,6 +3,10 @@ import { Linking, Platform } from 'react-native';
 import { createLiveClient, type Schemas } from '@yetari/api-client';
 import { apiUrl, auth } from './account';
 
+/** Coded failure reasons (§16.26): they decide who pays. */
+export const FAIL_REASONS = ['RECIPIENT_UNREACHABLE', 'REFUSED_AT_DOOR', 'WRONG_ADDRESS', 'INCIDENT', 'OTHER'] as const; // not-a-rule: the API's vocabulary
+export type FailReason = (typeof FAIL_REASONS)[number];
+
 export type RiderStatus = Schemas['RiderStatus'];
 export type RiderJob = Schemas['RiderJob'];
 export type RiderOffer = Schemas['RiderOffer'];
@@ -21,7 +25,9 @@ export const rider = {
   job: (orderId: string) => auth.request<RiderJob>('GET', `/v1/rider/jobs/${orderId}`),
   pickup: (j: RiderJob) => auth.request<RiderJob>('POST', `/v1/rider/jobs/${j.orderId}/pickup`, { version: j.version }),
   deliver: (orderId: string, code: string) => auth.request<HandoverResult>('POST', `/v1/rider/jobs/${orderId}/deliver`, { code }),
-  fail: (orderId: string, reason: string) => auth.request<RiderJob>('POST', `/v1/rider/jobs/${orderId}/fail`, { reason }),
+  fail: (orderId: string, reason: string, reasonCode: FailReason) => auth.request<RiderJob>('POST', `/v1/rider/jobs/${orderId}/fail`, { reason, reasonCode }),
+  /** Report a problem from the job screen (§16.27); an unreachable recipient starts the wait at the door. */
+  report: (orderId: string, kind: 'RECIPIENT_UNREACHABLE' | 'WRONG_ADDRESS' | 'RIDER_INCIDENT', note?: string) => auth.request<unknown>('POST', `/v1/rider/jobs/${orderId}/issues`, { kind, note: note ?? null }),
   cashCollected: (orderId: string) => auth.request<RiderJob>('POST', `/v1/rider/jobs/${orderId}/cash-collected`),
   /** Asks the server for the number to dial; it is only given while the job is active, and the request is logged (§16.6). */
   call: async (orderId: string, to: 'PICKUP' | 'DROPOFF') => {

@@ -118,9 +118,23 @@ export class StockService {
     }
   }
 
+  /** Goods of a failed delivery are back at the store (§16.27): sold units return to stock. Safe to repeat. */
+  async returnForOrder(tx: Tx, orderId: string, actorId: string | null): Promise<number> {
+    const rows = await tx.stockMovement.groupBy({ by: ['variantId', 'kind'], where: { orderId, kind: { in: ['SOLD', 'RETURNED'] } }, _sum: { units: true } });
+    const left = new Map<string, number>();
+    for (const r of rows) left.set(r.variantId, (left.get(r.variantId) ?? 0) + (r.kind === 'SOLD' ? 1 : -1) * (r._sum.units ?? 0));
+    let n = 0;
+    for (const [vid, units] of [...left].sort(([a], [b]) => a.localeCompare(b))) {
+      if (units <= 0) continue;
+      await this.apply(tx, { variantId: vid, kind: 'RETURNED', units, orderId, reason: 'RETURNED_TO_STORE', actorId });
+      n += units;
+    }
+    return n;
+  }
+
   /** Handover to the rider or customer: reservations become SOLD. Safe to repeat. */
-  async sellForOrder(tx: Tx, orderId: string) {
+  async sellForOrder(tx: Tx, orderId: string, reason = 'HANDED_OVER') {
     const out = await this.outstanding(tx, orderId);
-    for (const [vid, units] of out) await this.apply(tx, { variantId: vid, kind: 'SOLD', units, orderId, reason: 'HANDED_OVER' });
+    for (const [vid, units] of out) await this.apply(tx, { variantId: vid, kind: 'SOLD', units, orderId, reason });
   }
 }

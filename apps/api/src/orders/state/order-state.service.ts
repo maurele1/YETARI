@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AuditService } from '../../audit/audit.service';
 import { badRequest, conflict, forbidden, notFound } from '../../common/errors';
 import type { Order, Prisma } from '../../generated/prisma/client';
-import { AssignmentStatus, FulfilmentStatus, PaymentStatus, PrescriptionStatus, type OrderMachine } from '../../generated/prisma/enums';
+import { AssignmentStatus, FulfilmentStatus, PaymentStatus, PrescriptionStatus, type Fault, type OrderMachine } from '../../generated/prisma/enums';
+import { CancellationService } from '../cancellation/cancellation.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RulesService } from '../../rules/rules.service';
 import { StockService } from '../../catalogue/stock.service';
@@ -24,6 +25,10 @@ export interface TransitionRequest {
   expectedVersion?: number;
   /** PREPARING: preparation time announced by the merchant (§5.2); the store average when absent. */
   prepMinutes?: number;
+  /** CANCELLED / FAILED: coded reason (e.g. RECIPIENT_UNREACHABLE), support's fault decision and fee waiver (§16.26). */
+  reasonCode?: string | null;
+  fault?: Fault | null;
+  waiveFee?: boolean;
 }
 
 type Tx = Prisma.TransactionClient;
@@ -58,6 +63,7 @@ export class OrderStateService {
     private readonly audit: AuditService,
     private readonly stock: StockService,
     private readonly events: OrderEvents,
+    private readonly cancellation: CancellationService,
   ) {}
 
   /** With a caller's transaction, the caller announces the change after commit (`announce`). */
@@ -126,11 +132,16 @@ export class OrderStateService {
     if (req.machine === 'FULFILMENT' && req.to === 'PREPARING') data.estimatedReadyAt = new Date(Date.now() + (await this.prepMinutes(tx, order, req.prepMinutes)) * MS_PER_MINUTE);
     if (req.machine === 'FULFILMENT' && req.to === 'READY_FOR_PICKUP') data.estimatedReadyAt = new Date();
     const updated = await tx.order.update({ where: { id: order.id }, data });
+    let stockConsumed = false;
+    if (req.machine === 'FULFILMENT' && (req.to === 'CANCELLED' || req.to === 'FAILED')) {
+      const { decision } = await this.cancellation.settle(tx, order, { kind: req.to, actor: req.actor, reasonCode: req.reasonCode ?? this.codeOf(req.reason), reason: req.reason, fault: req.fault, waiveFee: req.waiveFee });
+      stockConsumed = decision.stockConsumed;
+    }
     await tx.orderEvent.create({
       data: { orderId: order.id, machine: req.machine, actorType: req.actor.type, actorId: req.actor.id, fromState: from, toState: req.to, reason: req.reason?.trim() || null },
     });
     if (req.machine === 'ASSIGNMENT') await this.offerEffects(tx, order, req);
-    if (req.machine === 'FULFILMENT') return this.stockEffects(tx, updated, req.to);
+    if (req.machine === 'FULFILMENT') return this.stockEffects(tx, updated, req.to, stockConsumed);
     return updated;
   }
 
@@ -163,10 +174,12 @@ export class OrderStateService {
    * OUT_OF_STOCK, rolling the whole change back), sold at handover, released on
    * cancellation. Open missing-item requests end with the order.
    */
-  private async stockEffects(tx: Tx, order: Order, to: string): Promise<Order> {
+  private async stockEffects(tx: Tx, order: Order, to: string, consumed = false): Promise<Order> {
     if (to === 'PLACED') await this.stock.reserveForOrder(tx, order.id);
     if (to === 'PICKED_UP' || to === 'COLLECTED') await this.stock.sellForOrder(tx, order.id);
-    if (to === 'CANCELLED') await this.stock.releaseForOrder(tx, order.id, 'ORDER_CANCELLED');
+    // Meals already prepared are not put back on sale (§16.26).
+    if (to === 'CANCELLED' && consumed) await this.stock.sellForOrder(tx, order.id, 'PREPARED_NOT_COLLECTED');
+    if (to === 'CANCELLED' && !consumed) await this.stock.releaseForOrder(tx, order.id, 'ORDER_CANCELLED');
     if (to === 'CANCELLED' || to === 'FAILED' || to === 'DELIVERED' || to === 'COLLECTED') {
       const voided = await tx.changeRequest.updateMany({ where: { orderId: order.id, status: 'PENDING' }, data: { status: 'VOID' } });
       if (voided.count > 0 || order.pendingCustomerConfirmation) return tx.order.update({ where: { id: order.id }, data: { pendingCustomerConfirmation: false } });
@@ -182,8 +195,11 @@ export class OrderStateService {
       o = await this.apply(tx, o, { machine, to, actor: system, reason });
     };
 
+    if (req.machine === 'FULFILMENT' && (req.to === 'CANCELLED' || req.to === 'FAILED')) {
+      const settled = await tx.orderCancellation.findUnique({ where: { orderId: o.id }, select: { refundMinor: true } });
+      if ((settled?.refundMinor ?? 0n) > 0n && (o.paymentStatus === 'SUCCEEDED' || o.paymentStatus === 'PARTIALLY_REFUNDED')) await step('PAYMENT', 'REFUND_PENDING', req.to === 'FAILED' ? 'ORDER_FAILED' : 'ORDER_CANCELLED');
+    }
     if (req.machine === 'FULFILMENT' && req.to === 'CANCELLED') {
-      if (o.paymentStatus === 'SUCCEEDED' || o.paymentStatus === 'PARTIALLY_REFUNDED') await step('PAYMENT', 'REFUND_PENDING', 'ORDER_CANCELLED');
       if (o.assignmentStatus === 'ASSIGNED') await step('ASSIGNMENT', 'RELEASED', 'ORDER_CANCELLED');
       if (o.assignmentStatus === 'OFFERED') await step('ASSIGNMENT', 'EXPIRED', 'ORDER_CANCELLED');
       if (req.actor.type === 'SYSTEM' && req.reason === MERCHANT_ACCEPTANCE_TIMEOUT) await this.countMissedOrder(tx, o);
@@ -261,9 +277,13 @@ export class OrderStateService {
         case 'reasonRequiredUnlessCustomer':
           ok = req.actor.type === 'CUSTOMER' || Boolean(reason);
           break;
-        case 'customerOnlyBeforeAcceptance':
-          ok = req.actor.type !== 'CUSTOMER' || o.fulfilmentStatus === 'PLACED';
+        case 'cancellationPolicyAllows': {
+          const { decision } = await this.cancellation.evaluate(o, { kind: req.to === 'FAILED' ? 'FAILED' : 'CANCELLED', actor: req.actor, reasonCode: req.reasonCode ?? this.codeOf(req.reason), fault: req.fault, waiveFee: req.waiveFee }, tx);
+          // A clear answer instead of a generic prerequisite error: the person sees why (§16.26).
+          if (!decision.allowed) throw conflict(decision.refusal, { stage: decision.stage });
+          ok = true;
           break;
+        }
         case 'cashPayment':
           ok = o.paymentMethod === 'CASH';
           break;
@@ -294,6 +314,12 @@ export class OrderStateService {
       if (!ok) return g;
     }
     return null;
+  }
+
+  /** System reasons are written as codes (e.g. MERCHANT_ACCEPTANCE_TIMEOUT); a coded reason is its own code. */
+  private codeOf(reason: string | null | undefined): string | null {
+    const r = reason?.trim() ?? '';
+    return /^[A-Z][A-Z0-9_]{2,39}$/.test(r) ? r : null;
   }
 
   private async cashOnDelivery(o: Order): Promise<boolean> {

@@ -4,14 +4,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { CircleCheck, Circle } from 'lucide-react-native';
 import { Button, Card, ErrorNotice, Screen, StatusBadge, Text, TileMap, colors, errorText, formatMoney, formatTime, radius, screenStyles, spacing, useAccount, useLive, useResource, type MapPoint } from '@yetari/ui/native';
 import { auth } from '../../src/account';
-import { api, mapAttribution, mapTiles, name, type HandoverCode } from '../../src/api';
+import { api, mapAttribution, mapTiles, name, type CancellationPreview, type HandoverCode } from '../../src/api';
 import { useCart } from '../../src/cart';
 import { finished, parcelSteps, statusKind, steps } from '../../src/status';
 import { useShareLocation } from '../../src/useShareLocation';
 
 const RIDER_REFRESH_MS = 20_000; // not-a-rule: how often the rider's position is refreshed on screen
 
-/** Order tracking: status steps, rider approaching on a map, live location sharing, calls, delivery code, changes to approve, reorder (§5, §10.3, §12.1, §16.6, §16.9, §16.23). */
+/** Order tracking: status steps, exceptions and the customer's choices, cancellation with its fee shown first, rider approaching on a map, live location sharing, calls, delivery code, changes to approve, reorder (§5, §10.3, §12.1, §16.6, §16.9, §16.23, §16.26, §16.27). */
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, locale } = useAccount();
@@ -23,6 +23,7 @@ export default function OrderScreen() {
   const [error, setError] = useState<unknown>(null);
   const [unavailable, setUnavailable] = useState<string[]>([]);
   const [token, setToken] = useState<string | null>(null);
+  const [preview, setPreview] = useState<CancellationPreview | null>(null);
 
   // Hints only: refetch when the order version moved, and after a reconnect (§12.4).
   useLive(`order:${id}`, ['order.changed'], (h) => {
@@ -134,6 +135,28 @@ export default function OrderScreen() {
             </Card>
           ) : null}
 
+          {tr?.issue ? (
+            <Card style={styles.card} accessibilityLiveRegion="polite">
+              <StatusBadge kind="pending" label={t(`customer.issue.${tr.issue.kind}.title` as Parameters<typeof t>[0])} />
+              <Text>{t(`customer.issue.${tr.issue.kind}.body` as Parameters<typeof t>[0])}</Text>
+              {tr.issue.kind === 'NO_RIDER_FOUND' ? (
+                <>
+                  {tr.issue.data?.customerChoice === 'WAIT' ? <Text tone="secondary">{t('customer.noRider.waiting')}</Text> : <Button variant="secondary" label={t('customer.noRider.wait')} loading={busy === 'wait'} onPress={() => void run('wait', () => api.noRider(id, 'WAIT'))} />}
+                  <Button variant="text" label={t('customer.noRider.cancel')} loading={busy === 'noRider'} onPress={() => void run('noRider', () => api.noRider(id, 'CANCEL'))} />
+                </>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {tr?.cancellation ? (
+            <Card style={styles.card}>
+              <Text weight="semibold">{t(tr.cancellation.kind === 'FAILED' ? 'customer.cancelled.failedTitle' : 'customer.cancelled.title')}</Text>
+              {BigInt(tr.cancellation.fee.amountMinor) > 0n ? <Text>{t('customer.cancelled.fee', { amount: formatMoney(tr.cancellation.fee, locale) })}</Text> : null}
+              {BigInt(tr.cancellation.refund.amountMinor) > 0n ? <Text>{t('customer.cancelled.refund', { amount: formatMoney(tr.cancellation.refund, locale) })}</Text> : null}
+              {tr.cancellation.fault === 'MERCHANT' ? <Button variant="secondary" label={t('customer.cancelled.otherStores')} onPress={() => router.replace('/')} /> : null}
+            </Card>
+          ) : null}
+
           {code ? (
             <Card style={styles.card} accessibilityLiveRegion="polite">
               <Text weight="semibold">{code.kind === 'PICKUP' ? t('customer.code.pickupTitle') : t('customer.code.title')}</Text>
@@ -233,8 +256,21 @@ export default function OrderScreen() {
           ) : null}
 
           {unavailable.length > 0 ? <Text tone="error">{t('customer.order.unavailable', { items: unavailable.join(', ') })}</Text> : null}
-          {status === 'CREATED' || status === 'PLACED' ? (
-            <Button variant="text" label={t('customer.order.cancel')} loading={busy === 'cancel'} onPress={() => void run('cancel', () => api.cancel(o))} />
+          {preview ? (
+            <Card style={styles.card} accessibilityLiveRegion="polite">
+              {preview.allowed ? (
+                <>
+                  <Text weight="semibold">{t('customer.cancel.confirmTitle')}</Text>
+                  <Text>{BigInt(preview.fee.amountMinor) > 0n ? t('customer.cancel.withFee', { fee: formatMoney(preview.fee, locale), refund: formatMoney(preview.refund, locale) }) : t('customer.cancel.free', { refund: formatMoney(preview.refund, locale) })}</Text>
+                  <Button label={t('customer.cancel.confirm')} loading={busy === 'cancel'} onPress={() => void run('cancel', async () => { await api.cancel(o); setPreview(null); })} />
+                </>
+              ) : (
+                <Text>{t('customer.cancel.notAllowed')}</Text>
+              )}
+              <Button variant="text" label={t('customer.cancel.keep')} onPress={() => setPreview(null)} />
+            </Card>
+          ) : !done && status !== 'PICKED_UP' ? (
+            <Button variant="text" label={t('customer.order.cancel')} loading={busy === 'preview'} onPress={() => void run('preview', async () => setPreview(await api.cancellationPreview(id)))} />
           ) : null}
         </>
       ) : null}

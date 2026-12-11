@@ -1118,4 +1118,232 @@ const dispatchRules: RuleDefinition[] = [
   },
 ];
 
-export const RULES: readonly RuleDefinition[] = [...moduleRules, ...appNoticeRules, ...flagRules, ...coreRules, ...orderRules, ...catalogueRules, ...deliveryRules, ...dispatchRules];
+
+const dur = (key: string, group: RuleDefinition['group'], def: number, min: number, max: number, label: [string, string], desc: [string, string], permission = 'operations.EDIT'): RuleDefinition => ({
+  key,
+  group,
+  type: 'duration',
+  default: def,
+  min,
+  max,
+  label: { fr: label[0], en: label[1] },
+  description: { fr: desc[0], en: desc[1] },
+  scopes: GEO,
+  permission,
+  requiresSecondApproval: false,
+});
+
+/** Cancellations by stage (§16.26). The fees and compensations themselves are prices (Pricing center, `cancellation.fees`). */
+const cancellationRules: RuleDefinition[] = [
+  dur(
+    'cancellations.customerFreeWindow',
+    'cancellations',
+    2 * MINUTE,
+    0,
+    30 * MINUTE,
+    ['Annulation gratuite après acceptation', 'Free cancellation after acceptance'],
+    [
+      'Pendant ce délai après l’acceptation par le marchand, le client peut encore annuler sans frais ; ensuite, des frais s’appliquent (§16.26).',
+      'For this long after the merchant accepts, the customer can still cancel for free; after that a fee applies (§16.26).',
+    ],
+  ),
+  dur(
+    'cancellations.pickupHoldTime',
+    'cancellations',
+    30 * MINUTE,
+    5 * MINUTE,
+    DAY,
+    ['Durée de garde des retraits', 'Pickup hold time'],
+    [
+      'Une commande à retirer qui n’est pas récupérée dans ce délai après « prête » est annulée, le stock est remis et les frais de non-présentation s’appliquent (§16.24, §16.26).',
+      'A pickup order not collected this long after it is ready is cancelled, stock is put back and the no-show fee applies (§16.24, §16.26).',
+    ],
+  ),
+];
+
+/** Exception timers (§16.27): each exception has an owner, a timer, an automatic first action and an escalation. */
+const exceptionRules: RuleDefinition[] = [
+  dur(
+    'exceptions.merchantReminderAfter',
+    'support',
+    2 * MINUTE,
+    30,
+    30 * MINUTE,
+    ['Relance du marchand', 'Merchant reminder'],
+    [
+      'Sans réponse du marchand après ce délai : relance et alerte d’appel. L’annulation automatique suit au délai d’acceptation (§16.27).',
+      'No answer from the merchant after this: reminder and call alert. Automatic cancellation follows at the acceptance timeout (§16.27).',
+    ],
+  ),
+  dur(
+    'exceptions.recipientWaitTime',
+    'support',
+    10 * MINUTE,
+    2 * MINUTE,
+    HOUR,
+    ['Attente au point de livraison', 'Wait at the drop-off'],
+    [
+      'Quand le livreur signale un client injoignable, il attend ce délai (appels compris) avant de pouvoir déclarer la livraison échouée ; l’équipe est alors alertée (§16.27).',
+      'When the rider reports an unreachable customer, they wait this long (calls included) before they can mark the delivery failed; the team is then alerted (§16.27).',
+    ],
+  ),
+  dur(
+    'exceptions.addressFixTime',
+    'support',
+    10 * MINUTE,
+    2 * MINUTE,
+    HOUR,
+    ['Délai pour corriger une adresse', 'Time to fix an address'],
+    [
+      'Adresse fausse ou peu claire : le client a ce délai pour répondre au livreur avant que l’équipe ne prenne la main (§16.27).',
+      'Wrong or unclear address: the customer has this long to answer the rider before the team takes over (§16.27).',
+    ],
+  ),
+  dur(
+    'exceptions.partnerOfflineAfter',
+    'support',
+    5 * MINUTE,
+    MINUTE,
+    HOUR,
+    ['Livreur sans connexion pendant une course', 'Rider offline during a job'],
+    [
+      'Sans position reçue pendant ce délai alors qu’il a une course, l’équipe est alertée pour contacter le livreur ; la course n’est pas réattribuée automatiquement (§16.27).',
+      'With no position received for this long during a job, the team is alerted to contact the rider; the job is not reassigned automatically (§16.27).',
+    ],
+  ),
+  dur(
+    'exceptions.stuckOrderAfter',
+    'support',
+    HOUR,
+    10 * MINUTE,
+    DAY,
+    ['Commande bloquée', 'Stuck order'],
+    [
+      'Une commande en cours sans aucun changement pendant ce délai et sans problème ouvert est confiée à l’équipe, pour qu’aucune commande ne reste sans responsable (§16.27).',
+      'An active order with no change for this long and no open issue is handed to the team, so no order is left without an owner (§16.27).',
+    ],
+  ),
+  dur(
+    'exceptions.returnToMerchantTime',
+    'support',
+    2 * HOUR,
+    10 * MINUTE,
+    DAY,
+    ['Délai de retour au marchand', 'Return to merchant time'],
+    [
+      'Après une livraison échouée, le livreur rapporte les articles (sauf repas) au marchand dans ce délai ; sinon l’équipe est alertée (§16.27).',
+      'After a failed delivery, the rider brings the items (except meals) back to the merchant within this time; otherwise the team is alerted (§16.27).',
+    ],
+  ),
+  {
+    key: 'exceptions.merchantRejectionsFlag',
+    group: 'partnerQuality',
+    type: 'integer',
+    default: 3,
+    min: 1,
+    max: 50,
+    unit: { fr: 'refus', en: 'rejections' },
+    label: { fr: 'Refus avant alerte fiabilité', en: 'Rejections before a reliability alert' },
+    description: {
+      fr: 'Autant de commandes refusées ou annulées par une boutique sur la période ouvre une alerte fiabilité pour l’équipe (§16.27).',
+      en: 'This many orders rejected or cancelled by one store within the period opens a reliability alert for the team (§16.27).',
+    },
+    scopes: GEO,
+    permission: 'operations.EDIT',
+    requiresSecondApproval: false,
+  },
+  dur(
+    'exceptions.merchantRejectionsWindow',
+    'partnerQuality',
+    7 * DAY,
+    DAY,
+    30 * DAY,
+    ['Période de comptage des refus', 'Rejection counting period'],
+    ['Période sur laquelle les refus d’une boutique sont comptés (§16.27).', 'Period over which a store’s rejections are counted (§16.27).'],
+  ),
+];
+
+/** Vehicle capacity (§16.28): what each vehicle type can carry, and which types run in a city. */
+export const VEHICLE_TYPES = ['BICYCLE', 'MOTO', 'CAR', 'VAN'] as const;
+export type VehicleType = (typeof VEHICLE_TYPES)[number];
+/** Equipment a rider can carry (§16.28); jobs may require some of it. */
+export const EQUIPMENT = ['HOT_BAG', 'COLD_BOX', 'TOP_BOX'] as const;
+export type Equipment = (typeof EQUIPMENT)[number];
+const SIZES = ['SMALL', 'MEDIUM', 'LARGE', 'BULKY'] as const;
+const VEHICLE_NAMES: Record<VehicleType, [string, string]> = { BICYCLE: ['vélo', 'bicycle'], MOTO: ['moto', 'motorbike'], CAR: ['voiture', 'car'], VAN: ['camionnette', 'van'] };
+const VEHICLE_DEFAULTS: Record<VehicleType, { size: (typeof SIZES)[number]; kg: number }> = {
+  BICYCLE: { size: 'SMALL', kg: 5 },
+  MOTO: { size: 'MEDIUM', kg: 20 },
+  CAR: { size: 'LARGE', kg: 100 },
+  VAN: { size: 'BULKY', kg: 500 },
+};
+const GRAMS_PER_KG = 1000; // not-a-rule: unit conversion
+
+const capacityRules: RuleDefinition[] = [
+  {
+    key: 'capacity.vehicleTypes',
+    group: 'capacity',
+    type: 'list',
+    options: VEHICLE_TYPES,
+    maxItems: VEHICLE_TYPES.length,
+    default: ['MOTO'],
+    label: { fr: 'Véhicules de livraison en service', en: 'Delivery vehicles in service' },
+    description: {
+      fr: 'Types de véhicules qui livrent ici. Le client ne peut commander que ce qu’au moins un de ces véhicules peut porter ; sinon le devis explique pourquoi (§16.28).',
+      en: 'Vehicle types that deliver here. Customers can only order what at least one of them can carry; otherwise the quote says why (§16.28).',
+    },
+    scopes: GEO,
+    permission: 'dispatch.EDIT',
+    requiresSecondApproval: false,
+  },
+  ...VEHICLE_TYPES.flatMap((v): RuleDefinition[] => [
+    {
+      key: `capacity.maxSize.${v}`,
+      group: 'capacity',
+      type: 'enum',
+      options: SIZES,
+      default: VEHICLE_DEFAULTS[v].size,
+      label: { fr: `Taille maximale (${VEHICLE_NAMES[v][0]})`, en: `Largest size (${VEHICLE_NAMES[v][1]})` },
+      description: {
+        fr: 'Plus grande taille d’article ou de colis que ce véhicule peut transporter (§16.28).',
+        en: 'Largest item or parcel size this vehicle can carry (§16.28).',
+      },
+      scopes: GEO,
+      permission: 'dispatch.EDIT',
+      requiresSecondApproval: false,
+    },
+    {
+      key: `capacity.maxWeightGrams.${v}`,
+      group: 'capacity',
+      type: 'integer',
+      default: VEHICLE_DEFAULTS[v].kg * GRAMS_PER_KG,
+      min: 0,
+      max: 2_000_000,
+      unit: { fr: 'grammes', en: 'grams' },
+      label: { fr: `Poids maximal (${VEHICLE_NAMES[v][0]})`, en: `Heaviest load (${VEHICLE_NAMES[v][1]})` },
+      description: {
+        fr: 'Poids total maximal d’une commande ou d’un colis pour ce véhicule ; seuls les poids connus sont additionnés (§16.28).',
+        en: 'Heaviest total weight of an order or parcel for this vehicle; only known weights are added up (§16.28).',
+      },
+      scopes: GEO,
+      permission: 'dispatch.EDIT',
+      requiresSecondApproval: false,
+    },
+  ]),
+  {
+    key: 'capacity.hotBagForFood',
+    group: 'capacity',
+    type: 'boolean',
+    default: false,
+    label: { fr: 'Sac isotherme obligatoire pour les repas', en: 'Hot bag required for meals' },
+    description: {
+      fr: 'Si activé, seuls les livreurs équipés d’un sac isotherme reçoivent les commandes de restaurant (§16.28).',
+      en: 'When on, only riders with a hot bag receive restaurant orders (§16.28).',
+    },
+    scopes: GEO,
+    permission: 'dispatch.EDIT',
+    requiresSecondApproval: false,
+  },
+];
+
+export const RULES: readonly RuleDefinition[] = [...moduleRules, ...appNoticeRules, ...flagRules, ...coreRules, ...orderRules, ...catalogueRules, ...deliveryRules, ...dispatchRules, ...cancellationRules, ...exceptionRules, ...capacityRules];

@@ -225,7 +225,8 @@ describe('Catalogue, quotes and orders', () => {
       expect(o).toMatchObject({ fulfilmentStatus: 'PLACED', paymentStatus: 'UNPAID', assignmentStatus: 'UNASSIGNED' });
       expect((await move(customer, o.id, { machine: 'FULFILMENT', to: 'MERCHANT_ACCEPTED', as: 'CUSTOMER' }).expect(403)).body.code).toBe('ACTOR_NOT_ALLOWED');
       await move(owner, o.id, { machine: 'FULFILMENT', to: 'MERCHANT_ACCEPTED', as: 'MERCHANT' }).expect(200);
-      expect((await move(customer, o.id, { machine: 'FULFILMENT', to: 'CANCELLED', as: 'CUSTOMER' }).expect(409)).body).toMatchObject({ code: 'TRANSITION_PREREQUISITE', guard: 'customerOnlyBeforeAcceptance' });
+      // After acceptance the customer may still cancel, for free within the free window (§16.26); the preview says so before they confirm.
+      expect((await http().get(`/v1/orders/${o.id}/cancellation`).set(customer.auth).expect(200)).body).toMatchObject({ allowed: true, stage: 'PREPARING', fee: { amountMinor: '0' } });
       await move(owner, o.id, { machine: 'FULFILMENT', to: 'PREPARING', as: 'MERCHANT' }).expect(200);
       await move(owner, o.id, { machine: 'FULFILMENT', to: 'READY_FOR_PICKUP', as: 'MERCHANT' }).expect(200);
       // Pickup orders never enter dispatch.
@@ -276,7 +277,9 @@ describe('Catalogue, quotes and orders', () => {
       expect((await move(support, o.id, { machine: 'FULFILMENT', to: 'CANCELLED', as: 'SUPPORT', reason: 'x' }).expect(403)).body.code).toBe('ACTOR_NOT_ALLOWED');
       const ops = await staffSession(app, { position: 'cityManager', scopeType: 'CITY', scopeId: t.cityId });
       expect((await move(ops, o.id, { machine: 'FULFILMENT', to: 'CANCELLED', as: 'SUPPORT' }).expect(409)).body.guard).toBe('reasonRequiredUnlessCustomer');
-      const cancelled = (await move(ops, o.id, { machine: 'FULFILMENT', to: 'CANCELLED', as: 'SUPPORT', reason: 'Client injoignable avant ramassage' }).expect(200)).body;
+      // Support says whose fault it is (§16.26).
+      expect((await move(ops, o.id, { machine: 'FULFILMENT', to: 'CANCELLED', as: 'SUPPORT', reason: 'Client injoignable avant ramassage' }).expect(409)).body.code).toBe('FAULT_REQUIRED');
+      const cancelled = (await move(ops, o.id, { machine: 'FULFILMENT', to: 'CANCELLED', as: 'SUPPORT', reason: 'Client injoignable avant ramassage', fault: 'PLATFORM' }).expect(200)).body;
       expect(cancelled).toMatchObject({ fulfilmentStatus: 'CANCELLED', paymentStatus: 'REFUND_PENDING', assignmentStatus: 'RELEASED' });
       const events = await app.get(PrismaService).orderEvent.findMany({ where: { orderId: o.id }, orderBy: { createdAt: 'asc' } });
       expect(events.slice(-3).map((e) => `${e.machine}:${e.toState}:${e.actorType}`)).toEqual(['FULFILMENT:CANCELLED:SUPPORT', 'PAYMENT:REFUND_PENDING:SYSTEM', 'ASSIGNMENT:RELEASED:SYSTEM']);

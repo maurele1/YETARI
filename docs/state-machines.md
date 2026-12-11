@@ -33,6 +33,7 @@ stateDiagram-v2
   PLACED --> CANCELLED
   MERCHANT_ACCEPTED --> CANCELLED
   PREPARING --> CANCELLED
+  PICKED_UP --> CANCELLED
 ```
 
 | From | To | Who | Prerequisites | Notes |
@@ -46,9 +47,10 @@ stateDiagram-v2
 | READY_FOR_PICKUP | PICKED_UP | RIDER | `deliveryOrder`, `assignedToActor` | Assignment ASSIGNED to this rider. |
 | PICKED_UP | DELIVERED | RIDER, SUPPORT | `assignedToActor`, `handoverVerifiedOrSupport`, `paymentSucceeded`, `ageCheckDone` | Delivery code (§10.3) or support override with reason; payment SUCCEEDED. |
 | READY_FOR_PICKUP | COLLECTED | MERCHANT | `pickupOrDineIn`, `handoverVerifiedOrSupport`, `paymentSucceeded`, `ageCheckDone` | Pickup code / dine-in check-in; cash collection recorded. |
-| READY_FOR_PICKUP | CANCELLED | SYSTEM, MERCHANT | `pickupOrder`, `reasonRequired` | Pickup no-show after the hold time (§16.24). |
-| PICKED_UP | FAILED | RIDER, SUPPORT | `assignedToActor`, `reasonRequired` | Unreachable, refused, wrong address, age check refused. |
-| PLACED, MERCHANT_ACCEPTED, PREPARING, READY_FOR_PICKUP | CANCELLED | CUSTOMER, MERCHANT, SUPPORT, SYSTEM | `customerOnlyBeforeAcceptance`, `reasonRequiredUnlessCustomer`, `notPickedUp` | Customer only before acceptance; merchant rejects with reason; support with reason. Paid → refund flow; assignment released. |
+| READY_FOR_PICKUP | CANCELLED | SYSTEM, MERCHANT | `pickupOrder`, `reasonRequired`, `cancellationPolicyAllows` | Pickup no-show after the hold time (§16.24). |
+| PICKED_UP | FAILED | RIDER, SUPPORT | `assignedToActor`, `reasonRequired`, `cancellationPolicyAllows` | Unreachable, refused, wrong address, age check refused; settled by the cancellation policy (§16.26, §16.27). |
+| PLACED, MERCHANT_ACCEPTED, PREPARING, READY_FOR_PICKUP | CANCELLED | CUSTOMER, MERCHANT, SUPPORT, SYSTEM | `reasonRequiredUnlessCustomer`, `notPickedUp`, `cancellationPolicyAllows` | Per stage and actor (§16.26): fee, refund, compensations and stock. Merchant and support give a reason; support also decides the fault. |
+| PICKED_UP | CANCELLED | SUPPORT | `reasonRequired`, `cancellationPolicyAllows` | Support only, with the refund decision (fault); the goods come back (§16.26). |
 
 ## Payment (§5.3, §7)
 
@@ -133,7 +135,7 @@ stateDiagram-v2
 | `ageCheckDone` | Age-restricted items: ID checked at handover (§16.48). |
 | `reasonRequired` | A reason is required. |
 | `reasonRequiredUnlessCustomer` | A reason is required, except from the customer. |
-| `customerOnlyBeforeAcceptance` | The customer may cancel only before MERCHANT_ACCEPTED. |
+| `cancellationPolicyAllows` | The cancellation policy allows this actor at this stage (§16.26); support gives the fault. |
 | `cashPayment` | Payment method is CASH. |
 | `dispatchPrerequisites` | Fulfilment ≥ PLACED and not finished, payment OK (cash or SUCCEEDED), pharmacy checks passed, no pending customer confirmation (§5.4). |
 | `pendingOfferForActor` | A rider needs their own pending, unexpired offer made for the current assignment version (§9); system is not limited. |

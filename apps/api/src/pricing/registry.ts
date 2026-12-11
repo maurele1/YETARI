@@ -10,7 +10,7 @@ import type { I18nText } from '../rules/registry';
  * are amounts in minor units of the scope's country currency (XAF: 1 = 1 FCFA).
  */
 
-export const PRICE_GROUPS = ['delivery', 'surcharges', 'parcels', 'pickupScheduling', 'commissions', 'partnerEarnings'] as const;
+export const PRICE_GROUPS = ['delivery', 'surcharges', 'parcels', 'pickupScheduling', 'commissions', 'partnerEarnings', 'cancellations'] as const;
 export type PriceGroup = (typeof PRICE_GROUPS)[number];
 
 /** Services (order types) a price can be limited to; "*" = all services of the type. */
@@ -308,6 +308,39 @@ export const PRICE_TYPES: readonly PriceTypeDefinition[] = [
       { kind: 'integer', name: 'freeWaitingMinutes', label: t('Minutes d’attente gratuites', 'Free waiting minutes'), min: 0, max: 60, unit: t('minutes', 'minutes') },
     ],
     default: { baseMinor: '400', perKmMinor: '100', minimumMinor: '500', waitingPerMinuteMinor: '25', freeWaitingMinutes: 5 },
+    scopes: GEO_SCOPES,
+    services: DELIVERY_SERVICES,
+    permission: 'pricing.EDIT',
+    alwaysSecondApproval: false,
+  },
+  {
+    key: 'cancellation.fees',
+    group: 'cancellations',
+    label: t('Frais d’annulation et compensations', 'Cancellation fees and compensation'),
+    description: t(
+      'Ce que paie le client qui annule tard ou ne vient pas, et ce que reçoivent le marchand (repas déjà préparés) et le livreur (course annulée après son affectation) (§16.26).',
+      'What a customer pays for a late cancellation or a no-show, and what the merchant (meals already prepared) and the rider (job cancelled after assignment) receive (§16.26).',
+    ),
+    fields: [
+      bps('preparingItemsBps', t('Articles, après le délai gratuit (en préparation)', 'Items, after the free window (preparing)'), 10_000),
+      bps('readyItemsBps', t('Articles, commande prête ou livreur affecté', 'Items, order ready or rider assigned'), 10_000),
+      bps('deliveryFeeBps', t('Frais de livraison, livreur affecté', 'Delivery fee, rider assigned'), 10_000),
+      bps('pickupNoShowBps', t('Articles, retrait non récupéré', 'Items, pickup not collected'), 10_000),
+      money('parcelArrivedFeeMinor', t('Colis : livreur déjà chez l’expéditeur', 'Parcel: rider already at the sender'), 2_000n),
+      money('failedReturnFeeMinor', t('Livraison échouée : retour des articles', 'Failed delivery: returning the items'), 2_000n),
+      bps('merchantShareBps', t('Part des frais d’articles versée au marchand', 'Share of the item fee paid to the merchant'), 10_000),
+      money('riderCompensationMinor', t('Compensation livreur', 'Rider compensation'), 2_000n),
+    ],
+    default: {
+      preparingItemsBps: 5_000,
+      readyItemsBps: 10_000,
+      deliveryFeeBps: 5_000,
+      pickupNoShowBps: 5_000,
+      parcelArrivedFeeMinor: '300',
+      failedReturnFeeMinor: '0',
+      merchantShareBps: 10_000,
+      riderCompensationMinor: '300',
+    },
     scopes: GEO_SCOPES,
     services: DELIVERY_SERVICES,
     permission: 'pricing.EDIT',
